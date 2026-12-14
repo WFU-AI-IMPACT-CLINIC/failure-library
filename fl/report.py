@@ -96,9 +96,9 @@ def write_report(results, rows, meta, sessions, cases, path):
           "itself a useful lesson on why one try proves nothing. No longer fails = retire it "
           "or raise the difficulty. Controls should pass; they show a failure is real and not "
           "a broken prompt. Errored = every trial hit an API or network error.", "",
-          "The range after each pass rate is a 95% confidence interval. With 5 trials it is "
-          "wide (3/5 could mean anything from about 23% to 88%), so use more trials before "
-          "drawing firm conclusions.", ""]
+          "The range after each pass rate is a 95% confidence interval. With few trials it "
+          "is wide (3 passes out of 5 fits anything from about 23% to 88%), so use more "
+          "trials before drawing firm conclusions.", ""]
     reported = meta.get("model_reported")
     if reported and reported != meta["model"]:
         L[2] += f"  |  Model version reported by the API: {reported}"
