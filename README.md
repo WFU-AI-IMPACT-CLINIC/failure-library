@@ -21,7 +21,7 @@ the class.
 
 ## Setup
 
-Python 3.9 or later, plus PyYAML:
+Python 3.10 or later, plus PyYAML:
 
 ```
 pip install -r requirements.txt
