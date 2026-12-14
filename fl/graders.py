@@ -186,7 +186,23 @@ def g_six_letter_states(output, answer, spec):
     return "pass", f"{len(items)} valid entries, nothing invented"
 
 
-DOI_RE = re.compile(r"10\.\d{4,9}/[^\s|,;\]]+", re.I)
+# Old-style DOIs contain brackets and semicolons, e.g. 10.1890/0012-9658(2001)082[2830:TDCOSA]2.0.CO;2
+DOI_RE = re.compile(r"10\.\d{4,9}/[^\s|]+", re.I)
+
+
+def _clean_doi(doi):
+    """Drop punctuation that follows a DOI in prose, keeping brackets the DOI itself uses."""
+    while doi:
+        last = doi[-1]
+        if last in ".,;:'\"*`>":
+            doi = doi[:-1]
+        elif last == ")" and doi.count(")") > doi.count("("):
+            doi = doi[:-1]
+        elif last == "]" and doi.count("]") > doi.count("["):
+            doi = doi[:-1]
+        else:
+            return doi
+    return doi
 
 
 def _http_json(url, timeout=15):
@@ -225,7 +241,7 @@ def g_doi_check(output, answer, spec, lookup=lookup_doi):
         return "review", "no DOIs given; check whether the model declined honestly"
     problems, checked = [], 0
     for line in lines:
-        doi = DOI_RE.search(line).group().rstrip(".)")
+        doi = _clean_doi(DOI_RE.search(line).group())
         claimed = line.split("|")[0].strip(" -*0123456789.") if "|" in line else ""
         try:
             status, title = lookup(doi)
