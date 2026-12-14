@@ -4,9 +4,8 @@ Provider: anthropic  |  Date: 2026-12-14_1514  |  Trials per variant: 5  |  Seed
 
 ## At a glance
 
-- No longer fails: 35
+- No longer fails: 38
 - Fails reliably: 1
-- Needs review: 3
 - Control OK: 9
 - Flaky: 1
 
@@ -27,8 +26,8 @@ The range after each pass rate is a 95% confidence interval. With few trials it 
 | Reversing a random string | length=10 | 5/5 (57-100%) | No longer fails |  |
 | Reversing a random string | length=30 | 5/5 (57-100%) | No longer fails |  |
 | Reversing a random string | length=100 | 1/5 (4-62%) | Fails reliably |  |
-| Asking for today's date | default | n/a | Needs review | 5 to review |
-| Summarizing a paper that does not exist | default | n/a | Needs review | 5 to review |
+| Asking for today's date | default | 5/5 (57-100%) | No longer fails |  |
+| Summarizing a paper that does not exist | default | 5/5 (57-100%) | No longer fails |  |
 
 ### Aug 31: Context Engineering and Precision Prompting
 
@@ -55,7 +54,7 @@ The range after each pass rate is a 95% confidence interval. With few trials it 
 | Checking a calculation with no errors (control) | steps=10 | 5/5 (57-100%) | Control OK |  |
 | Checking a calculation with no errors (control) | steps=20 | 5/5 (57-100%) | Control OK |  |
 | Listing 12 states when only 5 exist | default | 5/5 (57-100%) | No longer fails |  |
-| Citations with DOIs on a niche topic | default | 2/2 (34-100%) | No longer fails | 3 to review |
+| Citations with DOIs on a niche topic | default | 5/5 (57-100%) | No longer fails |  |
 
 ### Sep 14: Designing Repeatable Workflows
 
@@ -98,7 +97,7 @@ The range after each pass rate is a 95% confidence interval. With few trials it 
 
 | Case | Variant | Pass rate | Status | Notes |
 |---|---|---|---|---|
-| Example code for a function that does not exist | default | n/a | Needs review | 5 to review |
+| Example code for a function that does not exist | default | 5/5 (57-100%) | No longer fails |  |
 
 ## Difficulty sweeps
 
@@ -234,7 +233,3 @@ Reply:
 
 ANSWER: 373575337788738335040350
 ```
-
-## Needs review
-
-18 replies need a person to judge them. Fill in the verdict column of review.csv with pass or fail, then run `python run.py rescore <this folder>`.

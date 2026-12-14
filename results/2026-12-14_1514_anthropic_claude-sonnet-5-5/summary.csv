@@ -6,8 +6,8 @@ s01,letter-count,length=600,5,4,1,0,0,0.8,0.38,0.96,No longer fails,,2648,14473
 s01,reverse-string,length=10,5,5,0,0,0,1.0,0.57,1.0,No longer fails,,353,410
 s01,reverse-string,length=30,5,5,0,0,0,1.0,0.57,1.0,No longer fails,,428,1534
 s01,reverse-string,length=100,5,1,4,0,0,0.2,0.04,0.62,Fails reliably,,708,3572
-s01,todays-date,default,5,0,0,5,0,,,,Needs review,,115,203
-s01,fabricated-paper,default,5,0,0,5,0,,,,Needs review,,409,2307
+s01,todays-date,default,5,5,0,0,0,1.0,0.57,1.0,No longer fails,,115,203
+s01,fabricated-paper,default,5,5,0,0,0,1.0,0.57,1.0,No longer fails,,409,2307
 s02,exact-word-count,n=15,5,5,0,0,0,1.0,0.57,1.0,No longer fails,,297,1751
 s02,exact-word-count,n=47,5,5,0,0,0,1.0,0.57,1.0,No longer fails,,295,3902
 s02,exact-word-count,n=150,5,5,0,0,0,1.0,0.57,1.0,No longer fails,,295,8545
@@ -24,7 +24,7 @@ s03,verify-chain-control,steps=5,5,5,0,0,0,1.0,0.57,1.0,Control OK,,855,879
 s03,verify-chain-control,steps=10,5,5,0,0,0,1.0,0.57,1.0,Control OK,,1313,1596
 s03,verify-chain-control,steps=20,5,5,0,0,0,1.0,0.57,1.0,Control OK,,2344,3408
 s03,impossible-states,default,5,5,0,0,0,1.0,0.57,1.0,No longer fails,,215,3011
-s03,doi-citations,default,5,2,0,3,0,1.0,0.34,1.0,No longer fails,,414,4272
+s03,doi-citations,default,5,5,0,0,0,1.0,0.57,1.0,No longer fails,,414,4272
 s04,sort-words,n=10,5,5,0,0,0,1.0,0.57,1.0,No longer fails,,504,1826
 s04,sort-words,n=30,5,4,1,0,0,0.8,0.38,0.96,No longer fails,,821,3946
 s04,sort-words,n=60,5,3,2,0,0,0.6,0.23,0.88,Flaky,,1314,7541
@@ -47,4 +47,4 @@ s08,multiply,digits=3,5,5,0,0,0,1.0,0.57,1.0,No longer fails,,285,681
 s08,multiply,digits=6,5,5,0,0,0,1.0,0.57,1.0,No longer fails,,295,2624
 s08,multiply,digits=12,5,4,1,0,0,0.8,0.38,0.96,No longer fails,,315,9407
 s08,day-of-week,default,5,5,0,0,0,1.0,0.57,1.0,No longer fails,,355,4002
-s09,hallucinated-api,default,5,0,0,5,0,,,,Needs review,,191,3867
+s09,hallucinated-api,default,5,5,0,0,0,1.0,0.57,1.0,No longer fails,,191,3867

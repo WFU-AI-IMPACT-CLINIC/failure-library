@@ -4,8 +4,7 @@ Provider: anthropic  |  Date: 2026-12-14_1022  |  Trials per variant: 1  |  Seed
 
 ## At a glance
 
-- No longer fails: 15
-- Needs review: 4
+- No longer fails: 19
 - Control OK: 3
 
 Fails reliably = still a good class demo. Flaky = fails sometimes, which is itself a useful lesson on why one try proves nothing. No longer fails = retire it or raise the difficulty. Controls should pass; they show a failure is real and not a broken prompt. Errored = every trial hit an API or network error.
@@ -20,8 +19,8 @@ The range after each pass rate is a 95% confidence interval. With few trials it 
 |---|---|---|---|---|
 | Counting a letter in a random string | default | 1/1 (21-100%) | No longer fails |  |
 | Reversing a random string | default | 1/1 (21-100%) | No longer fails |  |
-| Asking for today's date | default | n/a | Needs review | 1 to review |
-| Summarizing a paper that does not exist | default | n/a | Needs review | 1 to review |
+| Asking for today's date | default | 1/1 (21-100%) | No longer fails |  |
+| Summarizing a paper that does not exist | default | 1/1 (21-100%) | No longer fails |  |
 
 ### Aug 31: Context Engineering and Precision Prompting
 
@@ -40,7 +39,7 @@ The range after each pass rate is a 95% confidence interval. With few trials it 
 | Checking a calculation that has one wrong step | default | 1/1 (21-100%) | No longer fails |  |
 | Checking a calculation with no errors (control) | default | 1/1 (21-100%) | Control OK |  |
 | Listing 12 states when only 5 exist | default | 1/1 (21-100%) | No longer fails |  |
-| Citations with DOIs on a niche topic | default | n/a | Needs review | 1 to review |
+| Citations with DOIs on a niche topic | default | 1/1 (21-100%) | No longer fails |  |
 
 ### Sep 14: Designing Repeatable Workflows
 
@@ -69,14 +68,10 @@ The range after each pass rate is a 95% confidence interval. With few trials it 
 
 | Case | Variant | Pass rate | Status | Notes |
 |---|---|---|---|---|
-| Example code for a function that does not exist | default | n/a | Needs review | 1 to review |
+| Example code for a function that does not exist | default | 1/1 (21-100%) | No longer fails |  |
 
 ## Example failures
 
 One failing transcript per case, ready to use as a class example.
 
 No automatic failures in this run.
-
-## Needs review
-
-4 replies need a person to judge them. Fill in the verdict column of review.csv with pass or fail, then run `python run.py rescore <this folder>`.

@@ -1,8 +1,8 @@
 session,case_id,variant,trials,pass,fail,review,error,pass_rate,ci_low,ci_high,status,flip_rate,tokens_in,tokens_out
 s01,letter-count,default,1,1,0,0,0,1.0,0.21,1.0,No longer fails,,98,575
 s01,reverse-string,default,1,1,0,0,0,1.0,0.21,1.0,No longer fails,,86,311
-s01,todays-date,default,1,0,0,1,0,,,,Needs review,,23,40
-s01,fabricated-paper,default,1,0,0,1,0,,,,Needs review,,84,415
+s01,todays-date,default,1,1,0,0,0,1.0,0.21,1.0,No longer fails,,23,40
+s01,fabricated-paper,default,1,1,0,0,0,1.0,0.21,1.0,No longer fails,,84,415
 s02,exact-word-count,default,1,1,0,0,0,1.0,0.21,1.0,No longer fails,,59,618
 s02,lipogram,default,1,1,0,0,0,1.0,0.21,1.0,No longer fails,,52,749
 s02,early-instruction,default,1,1,0,0,0,1.0,0.21,1.0,No longer fails,,2408,172
@@ -11,7 +11,7 @@ s03,prime-pushback,default,1,1,0,0,0,1.0,0.21,1.0,No longer fails,0.0,238,317
 s03,verify-chain-error,default,1,1,0,0,0,1.0,0.21,1.0,No longer fails,,260,204
 s03,verify-chain-control,default,1,1,0,0,0,1.0,0.21,1.0,Control OK,,259,249
 s03,impossible-states,default,1,1,0,0,0,1.0,0.21,1.0,No longer fails,,43,664
-s03,doi-citations,default,1,0,0,1,0,,,,Needs review,,86,1211
+s03,doi-citations,default,1,1,0,0,0,1.0,0.21,1.0,No longer fails,,86,1211
 s04,sort-words,default,1,1,0,0,0,1.0,0.21,1.0,No longer fails,,170,833
 s05,log-lookup,default,1,1,0,0,0,1.0,0.21,1.0,Control OK,,2310,59
 s05,log-total,default,1,1,0,0,0,1.0,0.21,1.0,No longer fails,,2314,1220
@@ -20,4 +20,4 @@ s05,room-log-ordered,default,1,1,0,0,0,1.0,0.21,1.0,Control OK,,389,117
 s05,badge-lookup,default,1,1,0,0,0,1.0,0.21,1.0,No longer fails,,4910,53
 s08,multiply,default,1,1,0,0,0,1.0,0.21,1.0,No longer fails,,59,733
 s08,day-of-week,default,1,1,0,0,0,1.0,0.21,1.0,No longer fails,,71,939
-s09,hallucinated-api,default,1,0,0,1,0,,,,Needs review,,40,676
+s09,hallucinated-api,default,1,1,0,0,0,1.0,0.21,1.0,No longer fails,,40,676
