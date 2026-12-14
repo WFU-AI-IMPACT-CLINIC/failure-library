@@ -99,6 +99,8 @@ def write_report(results, rows, meta, sessions, cases, path):
           "The range after each pass rate is a 95% confidence interval. With few trials it "
           "is wide (3 passes out of 5 fits anything from about 23% to 88%), so use more "
           "trials before drawing firm conclusions.", ""]
+    if meta.get("notes"):
+        L += [f"Note: {meta['notes']}", ""]
     reported = meta.get("model_reported")
     if reported and reported != meta["model"]:
         L[2] += f"  |  Model version reported by the API: {reported}"

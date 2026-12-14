@@ -67,6 +67,10 @@ class OpenAICompatible:
                  "model": r.get("model")})
 
 
+class TruncatedReply(RuntimeError):
+    """The model hit the reply-length limit without writing any answer."""
+
+
 class Anthropic:
     def __init__(self, model, key_env="ANTHROPIC_API_KEY", max_tokens=None, temperature=None,
                  **_):
@@ -82,6 +86,10 @@ class Anthropic:
         r = _post("https://api.anthropic.com/v1/messages",
                   {"x-api-key": self.key, "anthropic-version": "2023-06-01"}, body)
         text = "".join(b.get("text", "") for b in r.get("content", []) if b.get("type") == "text")
+        if r.get("stop_reason") == "max_tokens" and not text.strip():
+            # The reply budget ran out before any answer: a limit of the harness, not a wrong answer.
+            raise TruncatedReply(f"used all {self.max_tokens} reply tokens before answering; "
+                                 "rerun with a larger --max-tokens")
         u = r.get("usage") or {}
         return text, {"in": u.get("input_tokens"), "out": u.get("output_tokens"),
                       "model": r.get("model")}

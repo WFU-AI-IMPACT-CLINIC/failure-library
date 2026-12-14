@@ -1,3 +1,4 @@
+import pytest
 """Checks that every case's ground truth is right and every grader can tell right from wrong.
 
 Run: python -m pytest tests  (or python tests/test_library.py)
@@ -623,3 +624,13 @@ if __name__ == "__main__":
         if name.startswith("test_"):
             fn()
             print("ok", name)
+
+
+def test_empty_reply_at_token_limit_is_an_error_not_a_fail(monkeypatch):
+    from fl import providers
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
+    monkeypatch.setattr(providers, "_post", lambda *a, **k: {
+        "content": [{"type": "thinking", "thinking": "..."}], "stop_reason": "max_tokens",
+        "usage": {"input_tokens": 5, "output_tokens": 8000}})
+    with pytest.raises(providers.TruncatedReply):
+        providers.Anthropic("m").chat([{"role": "user", "content": "hi"}])
