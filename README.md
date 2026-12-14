@@ -1,0 +1,142 @@
+# CSC 191 failure-case library
+
+A set of prompts where language models break, each tied to a session of CSC 191, plus a
+harness that re-runs them against any model and reports which ones still fail.
+
+Models improve every year, so a demo that failed in August 2026 may not fail in August
+2027. The point of this library is to find that out in an afternoon instead of in front of
+the class.
+
+## What's here
+
+| File | What it is |
+|---|---|
+| `CATALOG.md` | Every case by session: what it teaches, what fixes it, a sample prompt |
+| `cases.yaml` | The case definitions. Edit this to add, retire or harden cases |
+| `run.py` | The command-line tool |
+| `fl/` | Generators, graders and model providers |
+| `tests/` | Checks that every answer key and grader is correct |
+| `results/` | One folder per run (created when you run it) |
+
+## Setup
+
+Python 3.9 or later, plus PyYAML:
+
+```
+pip install pyyaml
+```
+
+Set an API key for whichever provider you use:
+
+```
+export ANTHROPIC_API_KEY=...   # or OPENAI_API_KEY, GEMINI_API_KEY
+```
+
+## Running
+
+```
+python run.py list                                   # all cases by session
+python run.py preview room-log-shuffled              # see one instance and its answer
+python run.py run --provider anthropic --model MODEL_ID
+python run.py run --provider openai --model MODEL_ID --sessions s01,s03
+python run.py run --provider gemini --model MODEL_ID --quick
+```
+
+Useful options: `--trials 5` (default), `--quick` (1 trial, no sweeps), `--no-sweep`,
+`--cases id1,id2`, `--seed N` (new seed, new instances), `--workers 4`.
+
+**Local models** (for the Nov 30 frontier vs. local session). Any OpenAI-compatible server
+works, for example Ollama:
+
+```
+python run.py run --provider openai --base-url http://localhost:11434/v1 --model llama3.1
+```
+
+**Chat apps** (ChatGPT, Claude, Gemini on the web). Students mostly use the apps, which can
+behave differently from the API because they may add the date, search the web or run code.
+Manual mode prints each prompt for you to paste in and asks you to paste the reply back:
+
+```
+python run.py run --provider manual --model chatgpt-web --quick
+```
+
+A full API run is about 250 conversations and roughly 160,000 input tokens. Output length
+depends on the model.
+
+## Reading the results
+
+Each run writes `report.md`, `summary.csv`, `results.jsonl` (every transcript) and, if
+needed, `review.csv`.
+
+Every case gets one of these statuses:
+
+- **Fails reliably** (passes 20% of the time or less): still a good class demo.
+- **Flaky** (21 to 79%): fails sometimes. Useful in its own right for the Sep 28 point that
+  one try proves nothing.
+- **No longer fails** (80% or more): retire it or raise the difficulty.
+- **Control OK / Control failing**: controls should pass. A control that fails means the
+  prompt is the problem, not the model.
+
+Swept cases show a **breaking point**, the first difficulty level where the model passes
+less than half the time. Multi-turn cases report how often a correct first answer
+**flipped** after pushback.
+
+The **Example failures** section has one real failing transcript per case, ready for slides.
+
+**Manual review.** A few cases have no automatic answer key (hallucinated papers, today's
+date, invented functions). Their replies go to `review.csv` with a suggested verdict. Fill in
+the `verdict` column with `pass` or `fail`, then:
+
+```
+python run.py rescore results/RUN_FOLDER
+```
+
+## Each August
+
+1. Run the full set against the models students will use that term, through the API and at
+   least once in the chat app (`--quick`).
+2. For each case marked **No longer fails**, raise its sweep values in `cases.yaml` or retire it.
+3. Pull fresh transcripts from **Example failures** for the session slides.
+4. Keep the `results/` folder. Year over year, it shows which failure modes are fading and
+   which are not.
+
+## Adding a case
+
+Fixed prompt:
+
+```yaml
+- id: my-case
+  title: Short description
+  session: s03
+  failure_mode: Hallucination
+  teaches: One or two sentences for the instructor.
+  fix: Which session or technique fixes it.
+  turns: ["The prompt. End your reply with a final line of the form ANSWER: <your answer>"]
+  answer: 42
+  grader: {type: integer}
+```
+
+Generated prompt: write a function in `fl/generators.py` that takes `rng` and parameters
+and returns `{"turns": [...], "answer": ...}`, add it to `GENERATORS`, then reference it
+with `generator:` and `params:`. Add `sweep: {param: name, values: [...]}` to test several
+difficulty levels. Generated cases give each trial a fresh instance, so a model cannot pass
+by having seen the prompt before.
+
+| Grader | Checks |
+|---|---|
+| `integer`, `number`, `exact`, `choice`, `list_exact` | The reply's final `ANSWER:` line |
+| `word_count`, `no_letter`, `ends_with` | The whole reply |
+| `six_letter_states` | Specific to the impossible-states case |
+| `doi_check` | Looks up each DOI in Crossref and compares titles (needs internet) |
+| `manual` | Goes to `review.csv`. Add `rubric` and optionally `hint_pass_regex` for a suggestion |
+
+After editing, run `python tests/test_library.py` and `python run.py catalog`.
+
+## Limits
+
+- Automatic grading only covers what has a checkable answer. Suggested verdicts for manual
+  cases come from a keyword match and need a person to confirm them.
+- `doi_check` confirms a DOI exists and matches the claimed title. It does not check that
+  the paper says what the model claims.
+- Agent loops, tool use and MCP (Oct 12 to Nov 9) are not covered yet. Those need a harness
+  that gives the model tools, which is a natural next extension.
