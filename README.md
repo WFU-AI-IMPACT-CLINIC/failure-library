@@ -3,6 +3,9 @@
 A set of prompts where language models break, each tied to a session of CSC 191, plus a
 harness that re-runs them against any model and reports which ones still fail.
 
+**Dashboard:** https://wfu-ai-impact-clinic.github.io/failure-library/ lets anyone browse the
+cases, try the prompts on a chatbot, and see the latest results. Nothing to install.
+
 Models improve every year, so a demo that failed in August 2026 may not fail in August
 2027. The point of this library is to find that out in an afternoon instead of in front of
 the class.
@@ -14,7 +17,9 @@ the class.
 | `CATALOG.md` | Every case by session: what it teaches, what fixes it, a sample prompt |
 | `cases.yaml` | The case definitions. Edit this to add, retire or harden cases |
 | `run.py` | The command-line tool |
-| `fl/` | Generators, graders and model providers |
+| `fl/` | Generators, graders, model providers, and the web app's server |
+| `ui/` | The web app's page (plain HTML, CSS and JavaScript, no build step) |
+| `docs/` | The published dashboard, built from `ui/` and `results/` by `python run.py site` |
 | `tests/` | Checks that every answer key, grader, provider and command works |
 | `requirements.txt` | The one dependency (PyYAML) |
 | `results/` | One folder per run (created when you run it) |
@@ -33,7 +38,42 @@ Set an API key for whichever provider you use:
 export ANTHROPIC_API_KEY=...   # or OPENAI_API_KEY, GEMINI_API_KEY
 ```
 
-## Running
+## The web app
+
+```
+python run.py ui
+```
+
+opens the app in your browser at http://127.0.0.1:8191. From there you can:
+
+- **Cases:** browse every case, read what it teaches, generate fresh examples at any
+  difficulty, and copy a prompt to try on a chatbot.
+- **New run:** pick a provider, model, cases and settings, then watch progress live. API keys
+  are read from your terminal environment, as on the command line; set them before starting
+  the app. Choose **Chat app** to test ChatGPT, Claude or Gemini on the web: the app shows
+  each prompt and you paste the reply back.
+- **Runs:** results for each run, with a pass rate and 95% interval per case, charts for each
+  difficulty sweep with the breaking point marked, and real failing conversations for slides.
+- **Judge replies:** mark the cases that need a person (today's date, invented papers,
+  invented functions) one at a time with **P** and **F**. Each verdict is saved straight away
+  and the report is rebuilt.
+- **Compare:** two runs side by side, with the cases whose status changed marked.
+
+The app only listens on your own computer and refuses requests from other websites.
+
+## Publishing the dashboard
+
+The dashboard is the same page without the parts that need your computer (starting runs and
+judging replies). After a run, publish it with:
+
+```
+python run.py site
+git add docs results && git commit -m "Add run" && git push
+```
+
+GitHub Pages serves the `docs/` folder of `main`.
+
+## Running from the command line
 
 ```
 python run.py list                                   # all cases by session
@@ -95,12 +135,22 @@ less than half the time. Multi-turn cases report how often a correct first answe
 The **Example failures** section has one real failing transcript per case, ready for slides.
 
 **Manual review.** A few cases have no automatic answer key (hallucinated papers, today's
-date, invented functions). Their replies go to `review.csv` with a suggested verdict. Fill in
-the `verdict` column with `pass` or `fail`, then:
+date, invented functions). The easiest way to judge them is the **Judge replies** page of the
+web app. Without it, their replies are in `review.csv` with a suggested verdict: fill in the
+`verdict` column with `pass` or `fail`, then:
 
 ```
 python run.py rescore results/RUN_FOLDER
 ```
+
+**Fixing a grader.** If you find a grader marking replies wrongly, fix it in
+`fl/graders.py`, then grade a run's saved replies again without calling the model:
+
+```
+python run.py regrade results/RUN_FOLDER
+```
+
+Verdicts a person gave are kept.
 
 ## Comparing runs
 
@@ -152,8 +202,9 @@ by having seen the prompt before.
 | `doi_check` | Looks up each DOI in Crossref and compares titles (needs internet) |
 | `manual` | Goes to `review.csv`. Add `rubric` and optionally `hint_pass_regex` for a suggestion |
 
-After editing, run `python run.py catalog` and then `python tests/test_library.py` (the
-tests check that `CATALOG.md` is up to date). GitHub Actions runs the same tests on every
+After editing, run `python run.py catalog`, `python run.py site`, and then
+`python tests/test_library.py` (the tests check that `CATALOG.md` and `docs/` are up to
+date). GitHub Actions runs the same tests on every
 push.
 
 ## Limits

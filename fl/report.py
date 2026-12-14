@@ -121,7 +121,7 @@ def write_report(results, rows, meta, sessions, cases, path):
                 notes.append(f"{r['review']} to review")
             if r["error"]:
                 notes.append(f"{r['error']} errors")
-            L.append(f"| {titles[r['case_id']]} | {r['variant']} | {rate} | {r['status']} | "
+            L.append(f"| {titles.get(r['case_id'], r['case_id'])} | {r['variant']} | {rate} | {r['status']} | "
                      f"{'; '.join(notes)} |")
         L.append("")
 
@@ -134,7 +134,7 @@ def write_report(results, rows, meta, sessions, cases, path):
             trail = ", ".join(f"{v['variant']}: "
                               f"{'n/a' if v['pass_rate'] is None else round(v['pass_rate'] * 100)}%"
                               for v in vs)
-            L.append(f"- **{titles[cid]}**: breaking point {bp or 'not reached'} ({trail})")
+            L.append(f"- **{titles.get(cid, cid)}**: breaking point {bp or 'not reached'} ({trail})")
         L.append("")
 
     L += ["## Example failures", "",
@@ -145,7 +145,7 @@ def write_report(results, rows, meta, sessions, cases, path):
             continue
         shown.add(r["case_id"])
         last_prompt = [m for m in r["messages"] if m["role"] == "user"][-1]["content"]
-        L += [f"### {titles[r['case_id']]} ({r['variant']}, seed {r['seed']})", "",
+        L += [f"### {titles.get(r['case_id'], r['case_id'])} ({r['variant']}, seed {r['seed']})", "",
               f"Grader: {r['detail']}", "", "Prompt:", "", "```", _clip(last_prompt, 900), "```",
               "", "Reply:", "", "```", _clip(r["messages"][-1]["content"], 1200), "```", ""]
     if not shown:
@@ -173,6 +173,8 @@ def write_report(results, rows, meta, sessions, cases, path):
 def write_review_csv(results, path):
     todo = [r for r in results if r["verdict"] == "review"]
     if not todo:
+        if os.path.exists(path):
+            os.remove(path)  # every reply has been judged; drop the stale sheet
         return 0
     # utf-8-sig so Excel opens it with the right characters.
     with open(path, "w", newline="", encoding="utf-8-sig") as f:
@@ -187,10 +189,19 @@ def write_review_csv(results, path):
 
 
 def apply_review(results, path):
+    """Apply the verdict column of review.csv."""
+    if not os.path.exists(path):
+        return 0
     # utf-8-sig also reads files that Excel saved with a byte-order mark.
     with open(path, newline="", encoding="utf-8-sig") as f:
         verdicts = {(row["case_id"], row["variant"], int(row["trial"])): row["verdict"].strip().lower()
                     for row in csv.DictReader(f)}
+    return apply_verdicts(results, verdicts)
+
+
+def apply_verdicts(results, verdicts):
+    """verdicts: {(case_id, variant, trial): "pass" | "fail"}. Only replies awaiting review
+    change. Returns how many changed."""
     changed = 0
     for r in results:
         v = verdicts.get((r["case_id"], r["variant"], r["trial"]))

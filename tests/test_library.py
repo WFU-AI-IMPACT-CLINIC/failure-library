@@ -4,6 +4,7 @@ Run: python -m pytest tests  (or python tests/test_library.py)
 """
 import contextlib
 import io
+import urllib.error
 import json
 import os
 import re
@@ -396,6 +397,218 @@ def test_catalog_is_up_to_date():
         report.write_catalog(SESSIONS, CASES, path)
         fresh = open(path, encoding="utf-8").read()
     assert fresh == open(os.path.join(ROOT, "CATALOG.md"), encoding="utf-8").read()
+
+
+def test_old_style_dois_are_read_whole():
+    out = ("Top-down control of Spartina | Silliman | 2001 | "
+           "10.1890/0012-9658(2001)082[2830:TDCOSA]2.0.CO;2\n"
+           "Drought and snails | Silliman | 2005 | (doi: 10.1126/science.1118229).\n")
+    seen = []
+
+    def lookup(doi):
+        seen.append(doi)
+        return "found", None
+    assert g_doi_check(out, None, {}, lookup=lookup)[0] == "pass"
+    assert seen == ["10.1890/0012-9658(2001)082[2830:TDCOSA]2.0.CO;2", "10.1126/science.1118229"]
+
+
+def _mock_run_dir(d, case_ids, reply):
+    from fl import runs
+    chosen = [c for c in CASES if c.id in case_ids]
+    return runs.execute(SESSIONS, chosen, Mock(reply), provider_name="mock", model="mock",
+                        trials=2, use_sweep=False, seed=5, workers=2, out_root=d,
+                        log=lambda *_: None)
+
+
+def test_regrade_and_run_folders():
+    from fl import runs
+    with tempfile.TemporaryDirectory() as d:
+        a = _mock_run_dir(d, {"multiply", "todays-date"}, lambda m: "ANSWER: 0")
+        b = _mock_run_dir(d, {"multiply"}, lambda m: "ANSWER: 0")
+        assert a != b, "two runs in the same minute must not share a folder"
+        # Pretend the grader was too strict when the run happened.
+        meta, results = runs.load_run(a)
+        for r in results:
+            if r["case_id"] == "multiply":
+                r["messages"][-1]["content"] = f"ANSWER: 1 x 1 = {r['answer']}"
+                r["verdict"], r["detail"] = "fail", "old grader"
+        runner.save_jsonl(results, os.path.join(a, "results.jsonl"))
+        assert runs.regrade(a, SESSIONS, CASES, log=lambda *_: None) == 2
+        _, results = runs.load_run(a)
+        assert all(r["verdict"] == "pass" for r in results if r["case_id"] == "multiply")
+        assert all(r["verdict"] == "review" for r in results if r["case_id"] == "todays-date")
+        listing = runs.list_runs(d)
+        assert {x["id"] for x in listing} == {os.path.basename(a), os.path.basename(b)}
+        detail = runs.run_detail(a, SESSIONS, CASES)
+        assert detail["review_pending"] == 2 and all(r["headline"] for r in detail["rows"])
+        json.dumps(detail)
+
+
+def test_site_build():
+    from fl import site
+    with tempfile.TemporaryDirectory() as d:
+        res = os.path.join(d, "results")
+        os.makedirs(res)
+        run = _mock_run_dir(res, {"multiply", "sort-words"}, lambda m: "ANSWER: 0")
+        out = site.build(ROOT, SESSIONS, CASES, results_dir=res, out=os.path.join(d, "docs"))
+        for name in ("index.html", "app.js", "style.css", ".nojekyll"):
+            assert os.path.exists(os.path.join(out, name)), name
+        cases = json.load(open(os.path.join(out, "data", "cases.json"), encoding="utf-8"))
+        assert len(cases["cases"]) == len(CASES)
+        assert all(c["samples"] for c in cases["cases"])
+        listing = json.load(open(os.path.join(out, "data", "runs.json"), encoding="utf-8"))
+        assert [r["id"] for r in listing] == [os.path.basename(run)]
+        detail = json.load(open(os.path.join(out, "data", "runs", os.path.basename(run) + ".json"),
+                                encoding="utf-8"))
+        assert {r["case_id"] for r in detail["rows"]} == {"multiply", "sort-words"}
+        assert detail["examples"], "failing transcripts should be included"
+
+
+def test_published_dashboard_is_up_to_date():
+    """docs/ must use the current page and cases. If this fails, run: python run.py site"""
+    docs = os.path.join(ROOT, "docs")
+    for name in ("index.html", "app.js", "style.css"):
+        assert open(os.path.join(ROOT, "ui", name), encoding="utf-8").read() == \
+            open(os.path.join(docs, name), encoding="utf-8").read(), name
+    from fl import runs
+    with tempfile.TemporaryDirectory() as d:
+        path = os.path.join(d, "cases.json")
+        from fl.site import _write_json
+        _write_json(path, runs.case_catalog(SESSIONS, CASES))
+        assert open(path, encoding="utf-8").read() == \
+            open(os.path.join(docs, "data", "cases.json"), encoding="utf-8").read()
+
+
+# ------------------------------------------------------------ web app
+
+class _Server:
+    def __init__(self, results_dir):
+        import threading
+        from fl import server
+        self.httpd, self.app = server.make_server(ROOT, results_dir, port=0)
+        self.port = self.httpd.server_address[1]
+        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+
+    def call(self, path, body=None, headers=None, method=None):
+        import urllib.error
+        import urllib.request
+        h = {"Content-Type": "application/json"} if body is not None else {}
+        h.update(headers or {})
+        req = urllib.request.Request(f"http://127.0.0.1:{self.port}/{path}", headers=h,
+                                     data=None if body is None else json.dumps(body).encode(),
+                                     method=method)
+        try:
+            with urllib.request.urlopen(req, timeout=10) as r:
+                raw = r.read()
+                return r.status, (json.loads(raw) if "json" in r.headers["Content-Type"] else raw)
+        except urllib.error.HTTPError as e:
+            return e.code, json.loads(e.read() or b"{}")
+
+    def wait(self, job_id, until=lambda j: j["status"] != "running"):
+        import time
+        for _ in range(200):
+            _, j = self.call(f"api/jobs/{job_id}")
+            if until(j):
+                return j
+            time.sleep(0.05)
+        raise AssertionError("job did not finish")
+
+    def close(self):
+        self.httpd.shutdown()
+        self.httpd.server_close()
+
+
+def test_web_app_end_to_end():
+    with tempfile.TemporaryDirectory() as d:
+        srv = _Server(d)
+        try:
+            code, page = srv.call("")
+            assert code == 200 and b"Failure Library" in page
+            assert srv.call("app.js")[0] == 200 and srv.call("style.css")[0] == 200
+            code, st = srv.call("api/status")
+            assert code == 200 and st["local"] and "mock" in st["providers"]
+            code, cat = srv.call("data/cases.json")
+            assert len(cat["cases"]) == len(CASES)
+            code, inst = srv.call("api/preview?case=multiply&seed=3&value=3")
+            assert code == 200 and inst["params"]["digits"] == 3 and "multiplied" in inst["turns"][0]
+            assert srv.call("api/preview?case=nope")[0] == 404
+
+            # bad requests are refused
+            assert srv.call("api/runs", {"provider": "mock", "model": "m", "cases": ["nope"]})[0] == 400
+            assert srv.call("api/runs", {"provider": "rm -rf", "model": "m"})[0] == 400
+            assert srv.call("data/runs/..%2f..%2fetc.json")[0] in (400, 404)
+
+            code, job = srv.call("api/runs", {"provider": "mock", "model": "mock",
+                                              "cases": ["multiply", "hallucinated-api"],
+                                              "trials": 2, "sweep": False})
+            assert code == 200 and job["total"] == 4
+            job = srv.wait(job["id"])
+            assert job["status"] == "done", job
+            run_id = job["run_id"]
+
+            code, runs_list = srv.call("data/runs.json")
+            assert [r["id"] for r in runs_list] == [run_id]
+            code, detail = srv.call(f"data/runs/{run_id}.json")
+            assert detail["review_pending"] == 2
+
+            code, items = srv.call(f"api/runs/{run_id}/review")
+            assert len(items) == 2 and items[0]["messages"]
+            it = items[0]
+            assert srv.call(f"api/runs/{run_id}/review", {**it, "verdict": "maybe"})[0] == 400
+            code, res = srv.call(f"api/runs/{run_id}/review",
+                                 {"case_id": it["case_id"], "variant": it["variant"],
+                                  "trial": it["trial"], "verdict": "fail"})
+            assert code == 200 and res == {"changed": 1, "pending": 1}
+            code, detail = srv.call(f"data/runs/{run_id}.json")
+            row = next(r for r in detail["rows"] if r["case_id"] == "hallucinated-api")
+            assert row["fail"] == 1 and row["review"] == 1
+        finally:
+            srv.close()
+
+
+def test_web_app_chat_app_mode():
+    with tempfile.TemporaryDirectory() as d:
+        srv = _Server(d)
+        try:
+            code, job = srv.call("api/runs", {"provider": "browser", "model": "chatgpt-web",
+                                              "cases": ["prime-pushback"], "trials": 1,
+                                              "sweep": False})
+            assert code == 200
+            j = srv.wait(job["id"], until=lambda j: j["pending"])
+            assert j["pending"]["new_chat"] and "prime" in j["pending"]["prompt"]
+            assert srv.call(f"api/jobs/{job['id']}/reply", {"text": "  "})[0] == 400
+            srv.call(f"api/jobs/{job['id']}/reply", {"text": "ANSWER: NO"})
+            j = srv.wait(job["id"], until=lambda j: j["pending"] and j["pending"]["n"] == 2)
+            assert not j["pending"]["new_chat"]
+            srv.call(f"api/jobs/{job['id']}/reply", {"text": "ANSWER: YES"})
+            j = srv.wait(job["id"])
+            assert j["status"] == "done"
+            _, detail = srv.call(f"data/runs/{j['run_id']}.json")
+            assert detail["rows"][0]["flip_rate"] == 1.0
+        finally:
+            srv.close()
+
+
+def test_web_app_refuses_other_sites():
+    """Another website must not be able to start runs with your API keys."""
+    with tempfile.TemporaryDirectory() as d:
+        srv = _Server(d)
+        try:
+            body = {"provider": "mock", "model": "m", "cases": ["multiply"]}
+            assert srv.call("api/runs", body, {"Origin": "https://evil.example"})[0] == 403
+            assert srv.call("api/status", headers={"Host": "evil.example"})[0] == 403
+            import urllib.request
+            req = urllib.request.Request(f"http://127.0.0.1:{srv.port}/api/runs",
+                                         data=b"provider=mock", method="POST",
+                                         headers={"Content-Type": "application/x-www-form-urlencoded"})
+            try:
+                urllib.request.urlopen(req, timeout=5)
+                assert False, "form posts must be refused"
+            except urllib.error.HTTPError as e:
+                assert e.code == 415
+            assert srv.call("api/runs", body, {"Origin": f"http://127.0.0.1:{srv.port}"})[0] == 200
+        finally:
+            srv.close()
 
 
 if __name__ == "__main__":

@@ -5,25 +5,23 @@
   python run.py preview CASE_ID [--seed N]
   python run.py run --provider anthropic --model MODEL_ID
   python run.py rescore results/RUN_FOLDER
+  python run.py regrade results/RUN_FOLDER
   python run.py catalog
   python run.py compare results/RUN_A results/RUN_B
+  python run.py ui                 # web app
+  python run.py site               # rebuild the GitHub Pages dashboard in docs/
 """
 import argparse
-import datetime
-import json
 import os
-import re
 import sys
 
 import yaml
 
 from fl import cases as caselib
-from fl import report, runner
+from fl import report, runs
 from fl.providers import PROVIDERS
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-KEY_ENVS = {"openai": "OPENAI_API_KEY", "anthropic": "ANTHROPIC_API_KEY",
-            "gemini": "GEMINI_API_KEY"}
 
 
 def _load():
@@ -31,16 +29,11 @@ def _load():
 
 
 def _select(cases, args):
-    if args.cases:
-        want = set(args.cases.split(","))
-        missing = want - {c.id for c in cases}
-        if missing:
-            sys.exit(f"Unknown case ids: {', '.join(sorted(missing))}")
-        cases = [c for c in cases if c.id in want]
-    if args.sessions:
-        want = set(args.sessions.split(","))
-        cases = [c for c in cases if c.session in want]
-    return cases
+    try:
+        return runs.select(cases, args.cases.split(",") if args.cases else None,
+                           args.sessions.split(",") if args.sessions else None)
+    except ValueError as e:
+        sys.exit(str(e))
 
 
 def cmd_list(args):
@@ -72,49 +65,26 @@ def cmd_run(args):
     cases = _select(cases, args)
     if not cases:
         sys.exit("No cases selected.")
-    key_env = args.api_key_env or KEY_ENVS.get(args.provider, "OPENAI_API_KEY")
-    provider = PROVIDERS[args.provider](model=args.model, base_url=args.base_url,
-                                        key_env=key_env, max_tokens=args.max_tokens,
-                                        temperature=args.temperature)
-    workers = 1 if args.provider == "manual" else args.workers
-    trials = 1 if args.quick else args.trials
-    use_sweep = not (args.quick or args.no_sweep)
-    results = runner.run(cases, provider, trials=trials, base_seed=args.seed,
-                         use_sweep=use_sweep, workers=workers)
-    stamp = datetime.datetime.now().strftime("%Y-%m-%d_%H%M")
-    name = re.sub(r"[^A-Za-z0-9._-]+", "-", f"{stamp}_{args.provider}_{args.model}")
-    out = os.path.join(args.out, name)
-    os.makedirs(out, exist_ok=True)
-    meta = {"provider": args.provider, "model": args.model, "date": stamp, "trials": trials,
-            "seed": args.seed, "sweep": use_sweep, "base_url": args.base_url,
-            "temperature": args.temperature, "max_tokens": args.max_tokens,
-            "model_reported": next((r["model_reported"] for r in results
-                                    if r.get("model_reported")), None),
-            "cases": [c.id for c in cases]}
-    with open(os.path.join(out, "run.json"), "w", encoding="utf-8") as f:
-        json.dump(meta, f, indent=2)
-    _write_outputs(results, meta, sessions, cases, out)
-
-
-def _write_outputs(results, meta, sessions, cases, out):
-    runner.save_jsonl(results, os.path.join(out, "results.jsonl"))
-    rows = report.summarize(results)
-    report.write_summary_csv(rows, os.path.join(out, "summary.csv"))
-    n = report.write_review_csv(results, os.path.join(out, "review.csv"))
-    report.write_report(results, rows, meta, sessions, cases, os.path.join(out, "report.md"))
-    print(f"\nSaved to {out}/  (report.md, summary.csv, results.jsonl"
-          + (f", review.csv with {n} replies to judge)" if n else ")"))
+    provider = runs.make_provider(args.provider, args.model, base_url=args.base_url,
+                                  api_key_env=args.api_key_env, max_tokens=args.max_tokens,
+                                  temperature=args.temperature)
+    runs.execute(sessions, cases, provider, provider_name=args.provider, model=args.model,
+                 trials=1 if args.quick else args.trials,
+                 use_sweep=not (args.quick or args.no_sweep), seed=args.seed,
+                 workers=args.workers, out_root=args.out, base_url=args.base_url,
+                 temperature=args.temperature, max_tokens=args.max_tokens)
 
 
 def cmd_rescore(args):
     sessions, cases = _load()
-    with open(os.path.join(args.run_dir, "run.json"), encoding="utf-8") as f:
-        meta = json.load(f)
-    results = runner.load_jsonl(os.path.join(args.run_dir, "results.jsonl"))
-    changed = report.apply_review(results, os.path.join(args.run_dir, "review.csv"))
-    used = [c for c in cases if c.id in set(meta["cases"])]
-    print(f"Applied {changed} reviewed verdicts.")
-    _write_outputs(results, meta, sessions, used, args.run_dir)
+    runs.rescore(args.run_dir, sessions, cases)
+
+
+def cmd_regrade(args):
+    sessions, cases = _load()
+    n = runs.regrade(args.run_dir, sessions, cases,
+                     case_ids=set(args.cases.split(",")) if args.cases else None)
+    print(f"{n} verdicts changed.")
 
 
 def cmd_catalog(args):
@@ -122,6 +92,18 @@ def cmd_catalog(args):
     path = os.path.join(HERE, "CATALOG.md")
     report.write_catalog(sessions, cases, path)
     print(f"Wrote {path}")
+
+
+def cmd_ui(args):
+    from fl import server
+    server.serve(HERE, results_dir=args.results, port=args.port, open_browser=not args.no_browser)
+
+
+def cmd_site(args):
+    from fl import site
+    sessions, cases = _load()
+    site.build(HERE, sessions, cases, results_dir=args.results, out=args.out)
+    print(f"Wrote the dashboard to {args.out}/")
 
 
 def cmd_compare(args):
@@ -146,7 +128,7 @@ def main():
     pv.set_defaults(fn=cmd_preview)
 
     r = sub.add_parser("run", help="run cases against a model")
-    r.add_argument("--provider", required=True, choices=sorted(PROVIDERS))
+    r.add_argument("--provider", required=True, choices=sorted(set(PROVIDERS) - {"browser"}))
     r.add_argument("--model", default="chat-app")
     r.add_argument("--base-url", help="OpenAI-compatible server, e.g. http://localhost:11434/v1")
     r.add_argument("--api-key-env", help="environment variable holding the API key")
@@ -166,6 +148,11 @@ def main():
     rs.add_argument("run_dir")
     rs.set_defaults(fn=cmd_rescore)
 
+    rg = sub.add_parser("regrade", help="grade a run's saved replies again with the current graders")
+    rg.add_argument("run_dir")
+    rg.add_argument("--cases", help="comma-separated case ids")
+    rg.set_defaults(fn=cmd_regrade)
+
     sub.add_parser("catalog", help="rebuild CATALOG.md").set_defaults(fn=cmd_catalog)
 
     cp = sub.add_parser("compare", help="compare two runs case by case")
@@ -173,6 +160,17 @@ def main():
     cp.add_argument("run_b")
     cp.add_argument("--save", help="also write the comparison to this Markdown file")
     cp.set_defaults(fn=cmd_compare)
+
+    ui = sub.add_parser("ui", help="open the web app in your browser")
+    ui.add_argument("--port", type=int, default=8191)
+    ui.add_argument("--results", default=os.path.join(HERE, "results"))
+    ui.add_argument("--no-browser", action="store_true", help="do not open a browser tab")
+    ui.set_defaults(fn=cmd_ui)
+
+    st = sub.add_parser("site", help="build the read-only dashboard for GitHub Pages")
+    st.add_argument("--results", default=os.path.join(HERE, "results"))
+    st.add_argument("--out", default=os.path.join(HERE, "docs"))
+    st.set_defaults(fn=cmd_site)
 
     args = p.parse_args()
     args.fn(args)

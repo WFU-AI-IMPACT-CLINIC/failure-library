@@ -138,6 +138,38 @@ class Manual:
         return "\n".join(lines), {}
 
 
+class BrowserManual:
+    """Chat-app mode for the web app: the page shows each prompt, the person pastes the reply.
+    pending holds the prompt being waited on; reply() hands back the pasted text."""
+
+    def __init__(self, model="chat-app", **_):
+        import queue
+        import threading
+        self.model = model
+        self.pending = None
+        self._replies = queue.Queue()
+        self._lock = threading.Lock()
+        self._count = 0
+
+    def chat(self, messages, system=None):
+        with self._lock:
+            self._count += 1
+            self.pending = {"n": self._count, "prompt": messages[-1]["content"],
+                            "new_chat": len(messages) == 1, "system": system}
+        text = self._replies.get()
+        with self._lock:
+            self.pending = None
+        if text is None:
+            raise RuntimeError("run cancelled")
+        return text, {}
+
+    def reply(self, text):
+        self._replies.put(text)
+
+    def cancel(self):
+        self._replies.put(None)
+
+
 class Mock:
     """For tests. reply_fn(messages) -> str."""
 
@@ -150,4 +182,4 @@ class Mock:
 
 
 PROVIDERS = {"openai": OpenAICompatible, "anthropic": Anthropic, "gemini": Gemini,
-             "manual": Manual, "mock": Mock}
+             "manual": Manual, "mock": Mock, "browser": BrowserManual}

@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CSC 191 Failure Library</title>
+<meta name="description" content="Prompts where language models fail, tied to the CSC 191 sessions that explain and fix them.">
+<link rel="stylesheet" href="style.css">
+<script>
+  // Apply the saved theme before the page paints.
+  try { var t = localStorage.getItem("fl-theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
+</script>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="#/cases">Failure Library <small>CSC 191</small></a>
+    <nav class="tabs" aria-label="Main">
+      <a href="#/cases" data-tab="cases">Cases</a>
+      <a href="#/runs" data-tab="runs">Runs</a>
+      <a href="#/compare" data-tab="compare">Compare</a>
+      <a href="#/new" data-tab="new" data-local hidden>New run</a>
+    </nav>
+    <span class="mode-badge" id="mode-badge" hidden></span>
+    <button class="icon-btn" id="theme-btn" type="button" aria-label="Change colour theme" title="Theme"></button>
+  </div>
+</header>
+<main id="app" tabindex="-1"><p class="muted">Loading…</p></main>
+<footer class="foot">
+  CSC 191 failure-case library. Every prompt is generated fresh for each trial, so a model cannot pass by having seen it before.
+</footer>
+<div id="tooltip" role="tooltip"></div>
+<script src="app.js"></script>
+</body>
+</html>
