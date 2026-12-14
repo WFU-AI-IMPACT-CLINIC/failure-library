@@ -20,6 +20,7 @@ from . import cases as caselib
 from . import runs
 
 STATIC = {"index.html": "text/html", "app.js": "text/javascript", "style.css": "text/css"}
+FONT_RE = re.compile(r"fonts/([A-Za-z0-9-]+\.woff2|OFL\.txt)")
 MAX_BODY = 2 * 1024 * 1024
 UI_PROVIDERS = ["anthropic", "openai", "gemini", "browser", "mock"]
 
@@ -154,7 +155,7 @@ def make_handler(app):
         def _send(self, code, body, ctype="application/json"):
             data = body if isinstance(body, bytes) else json.dumps(body).encode()
             self.send_response(code)
-            self.send_header("Content-Type", f"{ctype}; charset=utf-8")
+            self.send_header("Content-Type", ctype if ctype.startswith("font/") else f"{ctype}; charset=utf-8")
             self.send_header("Content-Length", str(len(data)))
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
@@ -204,6 +205,11 @@ def make_handler(app):
                 name = path or "index.html"
                 with open(os.path.join(ui_dir, name), "rb") as f:
                     return self._send(200, f.read(), STATIC[name])
+            m = FONT_RE.fullmatch(path)
+            if m:
+                name = m.group(1)
+                with open(os.path.join(ui_dir, "fonts", name), "rb") as f:
+                    return self._send(200, f.read(), "font/woff2" if name.endswith(".woff2") else "text/plain")
             if path == "data/cases.json":
                 return self._send(200, runs.case_catalog(*app.load()))
             if path == "data/runs.json":

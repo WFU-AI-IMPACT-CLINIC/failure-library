@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CSC 191 Failure Library</title>
 <meta name="description" content="Prompts where language models fail, tied to the CSC 191 sessions that explain and fix them.">
+<link rel="preload" href="fonts/Geist-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 <script>
   // Apply the saved theme before the page paints.
@@ -13,21 +14,25 @@
 </head>
 <body>
 <header class="topbar">
-  <div class="topbar-inner">
-    <a class="brand" href="#/cases">Failure Library <small>CSC 191</small></a>
-    <nav class="tabs" aria-label="Main">
-      <a href="#/cases" data-tab="cases">Cases</a>
-      <a href="#/runs" data-tab="runs">Runs</a>
-      <a href="#/compare" data-tab="compare">Compare</a>
-      <a href="#/new" data-tab="new" data-local hidden>New run</a>
-    </nav>
-    <span class="mode-badge" id="mode-badge" hidden></span>
-    <button class="icon-btn" id="theme-btn" type="button" aria-label="Change colour theme" title="Theme"></button>
+  <a class="brand" href="#/cases">
+    <span class="dot" aria-hidden="true"></span>
+    <strong>Failure Library</strong>
+    <span class="course">CSC 191</span>
+  </a>
+  <nav class="views" aria-label="Sections">
+    <a href="#/cases" data-tab="cases">Cases</a><a href="#/runs" data-tab="runs">Runs</a><a href="#/compare" data-tab="compare">Compare</a><a href="#/new" data-tab="new" data-local hidden>New run</a>
+  </nav>
+  <div class="topmeta">
+    <span class="countchip" id="mode-badge" hidden></span>
+    <button class="btn iconbtn" id="theme-btn" type="button" aria-label="Switch theme">
+      <svg class="ico sun" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="3" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M3.4 12.6l1.1-1.1M11.5 4.5l1.1-1.1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+      <svg class="ico moon" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 9.6A5.6 5.6 0 0 1 6.4 2.5a5.6 5.6 0 1 0 7.1 7.1Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>
+    </button>
   </div>
 </header>
 <main id="app" tabindex="-1"><p class="muted">Loading…</p></main>
 <footer class="foot">
-  CSC 191 failure-case library. Every prompt is generated fresh for each trial, so a model cannot pass by having seen it before.
+  CSC 191 failure-case library · every prompt is generated fresh for each trial, so a model cannot pass by having seen it before
 </footer>
 <div id="tooltip" role="tooltip"></div>
 <script src="app.js"></script>

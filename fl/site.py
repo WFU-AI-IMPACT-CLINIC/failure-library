@@ -21,6 +21,10 @@ def build(root, sessions, cases, results_dir=None, out=None):
     os.makedirs(out, exist_ok=True)
     for name in UI_FILES:
         shutil.copyfile(os.path.join(root, "ui", name), os.path.join(out, name))
+    fonts = os.path.join(out, "fonts")
+    if os.path.isdir(fonts):
+        shutil.rmtree(fonts)
+    shutil.copytree(os.path.join(root, "ui", "fonts"), fonts)
     # GitHub Pages would otherwise run the folder through Jekyll.
     open(os.path.join(out, ".nojekyll"), "w").close()
 

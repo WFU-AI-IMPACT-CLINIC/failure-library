@@ -184,19 +184,20 @@ function withTip(el, lines) {
 function rateTrack(row, { compareTo = null } = {}) {
   const g = s("svg", { role: "img", "aria-label": trackLabel(row, compareTo) });
   for (const x of ["0%", "50%", "100%"]) {
-    g.append(s("line", { x1: x, x2: x, y1: 4, y2: 24, stroke: x === "50%" ? "var(--axis)" : "var(--hair)", "stroke-width": 1 }));
+    g.append(s("line", { x1: x, x2: x, y1: 4, y2: 24, stroke: x === "50%" ? "var(--line-strong)" : "var(--line)", "stroke-width": 1 }));
   }
   if (compareTo && compareTo.pass_rate !== null && compareTo.pass_rate !== undefined && row.pass_rate !== null && row.pass_rate !== undefined) {
-    g.append(s("line", { x1: `${compareTo.pass_rate * 100}%`, x2: `${row.pass_rate * 100}%`, y1: 14, y2: 14, stroke: "var(--axis)", "stroke-width": 2 }));
-  }
-  if (compareTo && compareTo.pass_rate !== null && compareTo.pass_rate !== undefined) {
-    g.append(s("circle", { cx: `${compareTo.pass_rate * 100}%`, cy: 14, r: 5, fill: "var(--surface)", stroke: "var(--compare-a)", "stroke-width": 2 }));
+    g.append(s("line", { x1: `${compareTo.pass_rate * 100}%`, x2: `${row.pass_rate * 100}%`, y1: 14, y2: 14, stroke: "var(--line-strong)", "stroke-width": 2 }));
   }
   if (row.pass_rate !== null && row.pass_rate !== undefined) {
     if (!compareTo && row.ci_low !== null) {
-      g.append(s("line", { x1: `${row.ci_low * 100}%`, x2: `${row.ci_high * 100}%`, y1: 14, y2: 14, stroke: "var(--series-1-soft)", "stroke-width": 3, "stroke-linecap": "round" }));
+      g.append(s("line", { x1: `${row.ci_low * 100}%`, x2: `${row.ci_high * 100}%`, y1: 14, y2: 14, stroke: "var(--mark-soft)", "stroke-width": 3, "stroke-linecap": "round" }));
     }
-    g.append(s("circle", { cx: `${row.pass_rate * 100}%`, cy: 14, r: 6, fill: "var(--series-1)", stroke: "var(--surface)", "stroke-width": 2 }));
+    g.append(s("circle", { cx: `${row.pass_rate * 100}%`, cy: 14, r: 5.5, fill: "var(--mark)", stroke: "var(--panel)", "stroke-width": 2 }));
+  }
+  if (compareTo && compareTo.pass_rate !== null && compareTo.pass_rate !== undefined) {
+    // The earlier run: a ring big enough to circle the later run's dot when they coincide.
+    g.append(s("circle", { cx: `${compareTo.pass_rate * 100}%`, cy: 14, r: 8, fill: "none", stroke: "var(--mark)", "stroke-width": 1.5 }));
   }
   return g;
 }
@@ -221,9 +222,9 @@ function rowTip(row) {
 
 function axisRow(cols) {
   const ax = s("svg", { "aria-hidden": "true" },
-    s("text", { x: "0%", y: 12, "text-anchor": "start", fill: "var(--ink-2)", "font-size": 11 }, "0%"),
-    s("text", { x: "50%", y: 12, "text-anchor": "middle", fill: "var(--ink-2)", "font-size": 11 }, "50%"),
-    s("text", { x: "100%", y: 12, "text-anchor": "end", fill: "var(--ink-2)", "font-size": 11 }, "100%"));
+    s("text", { x: "0%", y: 12, "text-anchor": "start", fill: "var(--ink-mute)", "font-size": 11 }, "0%"),
+    s("text", { x: "50%", y: 12, "text-anchor": "middle", fill: "var(--ink-mute)", "font-size": 11 }, "50%"),
+    s("text", { x: "100%", y: 12, "text-anchor": "end", fill: "var(--ink-mute)", "font-size": 11 }, "100%"));
   return h("div", { class: "axis-row", style: "display:contents" },
     h("div", { class: "cell-h" }, cols[0]), h("div", { class: "statuscell" }, cols[1]),
     h("div", { class: "axis" }, ax), h("div", { style: "text-align:right" }, cols[2]));
@@ -238,22 +239,22 @@ function sweepChart(sw) {
   const y = (v) => T + (1 - v) * (H - T - B);
   const g = s("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `${sw.title}: ` + pts.map((p) => `${p.variant} ${pct(p.pass_rate)}`).join(", ") });
   for (const v of [0, 0.5, 1]) {
-    g.append(s("line", { x1: L, x2: W - R, y1: y(v), y2: y(v), stroke: v === 0 ? "var(--axis)" : "var(--hair)", "stroke-width": 1 }));
-    g.append(s("text", { x: L - 6, y: y(v) + 4, "text-anchor": "end", fill: "var(--ink-2)", "font-size": 11 }, `${v * 100}%`));
+    g.append(s("line", { x1: L, x2: W - R, y1: y(v), y2: y(v), stroke: v === 0 ? "var(--line-strong)" : "var(--line)", "stroke-width": 1 }));
+    g.append(s("text", { x: L - 6, y: y(v) + 4, "text-anchor": "end", fill: "var(--ink-mute)", "font-size": 11 }, `${v * 100}%`));
   }
   const graded = pts.map((p, i) => ({ ...p, i })).filter((p) => p.pass_rate !== null && p.pass_rate !== undefined);
   if (graded.length > 1) {
     const band = graded.map((p) => `${x(p.i)},${y(p.ci_high)}`).concat(graded.slice().reverse().map((p) => `${x(p.i)},${y(p.ci_low)}`));
-    g.append(s("polygon", { points: band.join(" "), fill: "var(--series-1-wash)" }));
-    g.append(s("polyline", { points: graded.map((p) => `${x(p.i)},${y(p.pass_rate)}`).join(" "), fill: "none", stroke: "var(--series-1)", "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }));
+    g.append(s("polygon", { points: band.join(" "), fill: "var(--mark-wash)" }));
+    g.append(s("polyline", { points: graded.map((p) => `${x(p.i)},${y(p.pass_rate)}`).join(" "), fill: "none", stroke: "var(--mark)", "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }));
   }
   pts.forEach((p, i) => {
-    g.append(s("text", { x: x(i), y: H - 12, "text-anchor": "middle", fill: "var(--ink-2)", "font-size": 11 }, p.value));
+    g.append(s("text", { x: x(i), y: H - 12, "text-anchor": "middle", fill: "var(--ink-mute)", "font-size": 11 }, p.value));
     if (p.pass_rate === null || p.pass_rate === undefined) return;
     if (p.variant === sw.breaking_point) {
-      g.append(s("line", { x1: x(i), x2: x(i), y1: T - 6, y2: H - B, stroke: "var(--axis)", "stroke-width": 1 }));
+      g.append(s("line", { x1: x(i), x2: x(i), y1: T - 6, y2: H - B, stroke: "var(--line-strong)", "stroke-width": 1 }));
     }
-    g.append(s("circle", { cx: x(i), cy: y(p.pass_rate), r: 4.5, fill: "var(--series-1)", stroke: "var(--surface)", "stroke-width": 2 }));
+    g.append(s("circle", { cx: x(i), cy: y(p.pass_rate), r: 4.5, fill: "var(--mark)", stroke: "var(--panel)", "stroke-width": 2 }));
     const hit = s("circle", { cx: x(i), cy: y(p.pass_rate), r: 14, fill: "transparent", tabindex: 0, style: "cursor:default;outline:none" });
     withTip(hit, [`${sw.param || "level"} = ${p.value}`, `Passed ${p.pass} of ${p.graded} (${pct(p.pass_rate)})`, `95% interval: ${pct(p.ci_low)} to ${pct(p.ci_high)}`]);
     g.append(hit);
@@ -267,17 +268,18 @@ const caseFilters = { q: "", session: "all", mode: "all" };
 
 async function casesPage() {
   const data = await api.cases();
-  const sessionChips = h("div", { class: "chips", role: "group", "aria-label": "Session" });
+  const sessionChips = h("div", { class: "segmented", role: "group", "aria-label": "Session" });
   const modes = [...new Set(data.cases.map((c) => c.failure_mode))].sort();
-  const modeSel = h("select", { "aria-label": "Failure mode", onchange: (e) => { caseFilters.mode = e.target.value; draw(); } },
+  const modeSel = h("select", { class: "pillsel", "aria-label": "Failure mode", onchange: (e) => { caseFilters.mode = e.target.value; draw(); } },
     h("option", { value: "all" }, "All failure modes"), modes.map((m) => h("option", { value: m, selected: caseFilters.mode === m }, m)));
-  const search = h("input", { type: "search", placeholder: "Search cases", value: caseFilters.q, "aria-label": "Search cases",
+  const search = h("input", { type: "search", placeholder: "Search cases, failure modes, sessions…", value: caseFilters.q, "aria-label": "Search cases",
     oninput: (e) => { caseFilters.q = e.target.value; draw(); } });
+  const searchBox = h("label", { class: "searchbox" }, searchIcon(), search);
   const list = h("div");
 
   function chips() {
     sessionChips.replaceChildren(...[{ key: "all", week: "All sessions" }, ...data.sessions].map((sn) =>
-      h("button", { class: "chip", type: "button", "aria-pressed": String(caseFilters.session === sn.key),
+      h("button", { type: "button", "aria-pressed": String(caseFilters.session === sn.key),
         onclick: () => { caseFilters.session = sn.key; chips(); draw(); } }, sn.key === "all" ? sn.week : sn.week)));
   }
 
@@ -291,7 +293,7 @@ async function casesPage() {
       const cs = data.cases.filter((c) => c.session === sn.key && match(c));
       if (!cs.length) continue;
       blocks.push(h("div", { class: "session-head" }, h("h2", null, sn.title), h("span", { class: "week" }, sn.week)));
-      blocks.push(h("div", { class: "grid cols-3" }, cs.map(caseCard)));
+      blocks.push(h("div", { class: "grid cols-2" }, cs.map(caseCard)));
     }
     list.replaceChildren(...(blocks.length ? blocks : [h("p", { class: "empty" }, "No cases match.")]));
   }
@@ -302,17 +304,24 @@ async function casesPage() {
     h("div", { class: "page-head" }, h("div", null,
       h("h1", null, "Where language models fail"),
       h("p", null, `${data.cases.length} prompts that trip up language models, each tied to the CSC 191 session that explains why and the later session that fixes it. Open one to see a real prompt and try it on any chatbot.`))),
-    h("div", { class: "filters" }, search, modeSel), sessionChips, list);
+    h("div", { class: "filters" }, h("div", { class: "searchrow" }, searchBox, modeSel), h("div", null, sessionChips)), list);
 }
 
 function caseCard(c) {
   return h("a", { class: "card case-card", href: `#/cases/${c.id}` },
     h("h3", null, c.title),
     h("p", null, c.teaches),
-    h("div", { class: "tags" }, h("span", { class: "tag" }, c.failure_mode),
-      c.control ? h("span", { class: "tag" }, "Control") : null,
-      c.multi_turn ? h("span", { class: "tag" }, "Pushback") : null,
-      c.sweep ? h("span", { class: "tag" }, "Difficulty levels") : null));
+    h("div", { class: "tags" }, h("span", { class: "chip" }, c.failure_mode),
+      c.control ? h("span", { class: "chip" }, "control") : null,
+      c.multi_turn ? h("span", { class: "chip" }, "pushback") : null,
+      c.sweep ? h("span", { class: "chip" }, `${c.sweep.values.length} levels`) : null),
+    h("div", { class: "cardfoot" }, h("span", { class: "mono" }, c.id), h("span", { class: "go" }, "Open →")));
+}
+
+function searchIcon() {
+  return s("svg", { class: "ico", viewBox: "0 0 16 16", "aria-hidden": "true" },
+    s("circle", { cx: 7, cy: 7, r: 4.6, fill: "none", stroke: "currentColor", "stroke-width": 1.5 }),
+    s("path", { d: "M10.4 10.4 14 14", stroke: "currentColor", "stroke-width": 1.5, "stroke-linecap": "round" }));
 }
 
 async function caseDetailPage(id) {
@@ -348,15 +357,15 @@ async function caseDetailPage(id) {
   const controls = h("div", { class: "row" });
   if (LOCAL && c.generated) {
     if (c.sweep) {
-      sweepSel = h("select", { "aria-label": c.sweep.param, onchange: fresh },
+      sweepSel = h("select", { class: "pillsel", "aria-label": c.sweep.param, onchange: fresh },
         c.sweep.values.map((v) => h("option", { value: v, selected: String(v) === String(c.params[c.sweep.param]) }, `${c.sweep.param} = ${v}`)));
       controls.append(sweepSel);
     }
     controls.append(h("button", { class: "btn", type: "button", onclick: fresh }, "↻ New example"));
   } else if (c.samples.length > 1) {
-    const btns = c.samples.map((_, i) => h("button", { class: "chip", type: "button", "aria-pressed": String(i === 0),
-      onclick: (e) => { sample = i; current = c.samples[i]; [...controls.querySelectorAll(".chip")].forEach((b, j) => b.setAttribute("aria-pressed", String(j === i))); drawTry(); } }, `Example ${i + 1}`));
-    controls.append(h("div", { class: "chips" }, btns));
+    const btns = c.samples.map((_, i) => h("button", { type: "button", "aria-pressed": String(i === 0),
+      onclick: () => { sample = i; current = c.samples[i]; btns.forEach((b, j) => b.setAttribute("aria-pressed", String(j === i))); drawTry(); } }, `Example ${i + 1}`));
+    controls.append(h("div", { class: "segmented" }, btns));
   }
   drawTry();
 
@@ -475,8 +484,8 @@ async function runPage(id) {
   const counts = {};
   d.rows.filter((r) => r.headline).forEach((r) => { counts[r.status] = (counts[r.status] || 0) + 1; });
 
-  const toggle = hasSweeps ? h("div", { class: "chips" },
-    ["Default difficulty", "Every difficulty level"].map((t, i) => h("button", { class: "chip", type: "button", "aria-pressed": String(i === 0),
+  const toggle = hasSweeps ? h("div", { class: "segmented" },
+    ["Default difficulty", "Every difficulty level"].map((t, i) => h("button", { type: "button", "aria-pressed": String(i === 0),
       onclick: (e) => { showAll = i === 1; [...e.target.parentNode.children].forEach((b, j) => b.setAttribute("aria-pressed", String(j === i))); drawPlot(); } }, t))) : null;
 
   const metaLine = [m.provider, `${m.trials} trial${m.trials === 1 ? "" : "s"} per level`, m.sweep ? "all difficulty levels" : "default difficulty only", `seed ${m.seed}`];
@@ -502,15 +511,15 @@ async function runPage(id) {
       h("div", { class: "row", style: "justify-content:space-between;margin-bottom:4px" }, h("h2", null, "Pass rate by case"), toggle),
       h("p", { class: "sub" }, "How often the model got each case right. Hover a row for details."),
       h("div", { class: "legend", style: "margin-bottom:8px" },
-        h("span", { class: "key" }, legendDot("var(--series-1)"), "Pass rate"),
+        h("span", { class: "key" }, legendDot(), "Pass rate"),
         h("span", { class: "key" }, legendLine(), "95% confidence interval (wide when there are few trials)")),
       h("div", { class: "card" }, plot)),
     d.sweeps.length ? h("section", null, h("h2", null, "Difficulty levels"),
       h("p", { class: "sub" }, "Pass rate as each case gets harder. The breaking point is the first level where the model passes less than half the time. Shaded band: 95% interval."),
       h("div", { class: "grid cols-3" }, d.sweeps.map((sw) => h("div", { class: "card sweep-card" },
         h("h3", null, h("a", { href: `#/cases/${sw.case_id}` }, sw.title)),
-        h("p", { class: "bp" }, sw.control ? "Control: should stay high at every level"
-          : sw.breaking_point ? `Breaks at ${sw.breaking_point.replace("=", " = ")}` : "No breaking point: passes at every level tested"),
+        h("p", { class: sw.breaking_point && !sw.control ? "bp breaks" : "bp" }, sw.control ? "Control: should stay high"
+          : sw.breaking_point ? `Breaks at ${sw.breaking_point.replace("=", " = ")}` : "Passes at every level tested"),
         sweepChart(sw))))) : null,
     d.errors.length ? h("section", null, h("h2", null, "Errors"),
       h("p", { class: "sub" }, "First error per case. These trials are left out of the pass rates."),
@@ -527,14 +536,14 @@ async function runPage(id) {
       h("div", { class: "card table-wrap", style: "margin-top:12px" }, resultsTable(d.rows)))));
 }
 
-function legendDot(color) {
-  return s("svg", { width: 14, height: 14, "aria-hidden": "true" }, s("circle", { cx: 7, cy: 7, r: 5, fill: color }));
+function legendDot() {
+  return s("svg", { width: 14, height: 14, "aria-hidden": "true" }, s("circle", { cx: 7, cy: 7, r: 5, fill: "var(--mark)" }));
 }
-function legendHollow(color) {
-  return s("svg", { width: 14, height: 14, "aria-hidden": "true" }, s("circle", { cx: 7, cy: 7, r: 4.5, fill: "var(--surface)", stroke: color, "stroke-width": 2 }));
+function legendHollow() {
+  return s("svg", { width: 14, height: 14, "aria-hidden": "true" }, s("circle", { cx: 7, cy: 7, r: 4.5, fill: "var(--panel)", stroke: "var(--mark)", "stroke-width": 2 }));
 }
 function legendLine() {
-  return s("svg", { width: 22, height: 14, "aria-hidden": "true" }, s("line", { x1: 2, x2: 20, y1: 7, y2: 7, stroke: "var(--series-1-soft)", "stroke-width": 3, "stroke-linecap": "round" }));
+  return s("svg", { width: 22, height: 14, "aria-hidden": "true" }, s("line", { x1: 2, x2: 20, y1: 7, y2: 7, stroke: "var(--mark-soft)", "stroke-width": 3, "stroke-linecap": "round" }));
 }
 
 function transcript(messages) {
@@ -611,14 +620,14 @@ async function comparePage(q) {
 
   draw();
   render(head,
-    h("div", { class: "card", style: "margin-bottom:16px" }, h("div", { class: "form-grid" },
+    h("div", { class: "card", style: "margin-bottom:16px" }, h("div", { class: "form-grid wide" },
       pick(a, bId, "Earlier run (A)"), pick(bId, a, "Later run (B)")),
       h("div", { class: "row", style: "margin-top:12px;gap:20px" },
-        h("label", { class: "check" }, h("input", { type: "checkbox", checked: true, onchange: (e) => { onlyHeadline = e.target.checked; draw(); } }), "Default difficulty only"),
-        h("label", { class: "check" }, h("input", { type: "checkbox", onchange: (e) => { onlyChanged = e.target.checked; draw(); } }), "Only cases that changed"))),
+        h("label", { class: "switch" }, "Default difficulty only", h("input", { type: "checkbox", checked: true, onchange: (e) => { onlyHeadline = e.target.checked; draw(); } }), h("i")),
+        h("label", { class: "switch" }, "Only cases that changed", h("input", { type: "checkbox", onchange: (e) => { onlyChanged = e.target.checked; draw(); } }), h("i")))),
     h("div", { class: "legend" },
-      h("span", { class: "key" }, legendHollow("var(--compare-a)"), `A: ${runLabel({ model: da.meta.model, date: da.meta.date })}`),
-      h("span", { class: "key" }, legendDot("var(--series-1)"), `B: ${runLabel({ model: db.meta.model, date: db.meta.date })}`)),
+      h("span", { class: "key" }, legendHollow(), `A: ${runLabel({ model: da.meta.model, date: da.meta.date })}`),
+      h("span", { class: "key" }, legendDot(), `B: ${runLabel({ model: db.meta.model, date: db.meta.date })}`)),
     body);
 }
 
@@ -651,6 +660,7 @@ async function newRunPage() {
     const p = provider.value;
     baseField.hidden = p !== "openai";
     const env = { anthropic: "ANTHROPIC_API_KEY", openai: "OPENAI_API_KEY", gemini: "GEMINI_API_KEY" }[p];
+    keyNote.className = env ? (keys[p] ? "keynote ok" : "keynote missing") : "small muted";
     keyNote.replaceChildren(env ? (keys[p] ? `✓ ${env} is set.` : `✕ ${env} is not set. Quit the app, set it in your terminal, and start the app again${p === "openai" ? " (not needed for a local server)" : ""}.`)
       : p === "browser" ? "You will see each prompt here, paste it into the chat app, then paste the reply back. One trial with default difficulty keeps this manageable."
         : "Checks the app and reports without calling any model.");
@@ -860,7 +870,7 @@ async function route() {
   for (const [re, fn, tab] of ROUTES) {
     const m = re.exec(path);
     if (!m) continue;
-    document.querySelectorAll("nav.tabs a").forEach((a) => { if (a.dataset.tab === tab) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
+    document.querySelectorAll("nav.views a").forEach((a) => { if (a.dataset.tab === tab) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
     try { await fn(m, q); }
     catch (e) { render(h("div", { class: "notice error" }, `Could not load this page: ${e.message}`)); }
     window.scrollTo(0, 0);
@@ -871,34 +881,41 @@ async function route() {
 
 // ---------------------------------------------------------------- theme and start-up
 
-const THEMES = ["auto", "light", "dark"];
-const THEME_ICON = { auto: "◐", light: "☀", dark: "☾" };
+// The button shows a sun in the dark and a moon in the light. The first visit follows the
+// system; a click picks the other theme and remembers it.
+function currentTheme() {
+  const set = document.documentElement.dataset.theme;
+  if (set) return set;
+  return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
 function applyTheme(t) {
-  if (t === "auto") delete document.documentElement.dataset.theme;
-  else document.documentElement.dataset.theme = t;
+  if (t) document.documentElement.dataset.theme = t;
   const btn = document.getElementById("theme-btn");
-  btn.textContent = THEME_ICON[t];
-  btn.title = `Theme: ${t === "auto" ? "match system" : t}`;
+  const now = currentTheme();
+  btn.dataset.now = now;
+  const label = now === "dark" ? "Switch to light mode" : "Switch to dark mode";
+  btn.setAttribute("aria-label", label);
+  btn.title = label;
 }
 document.getElementById("theme-btn").addEventListener("click", () => {
-  let cur = "auto";
-  try { cur = localStorage.getItem("fl-theme") || "auto"; } catch (e) { /* private mode */ }
-  const next = THEMES[(THEMES.indexOf(cur) + 1) % THEMES.length];
-  try { if (next === "auto") localStorage.removeItem("fl-theme"); else localStorage.setItem("fl-theme", next); } catch (e) { /* ignore */ }
+  const next = currentTheme() === "dark" ? "light" : "dark";
+  try { localStorage.setItem("fl-theme", next); } catch (e) { /* private mode */ }
   applyTheme(next);
 });
+if (window.matchMedia) {
+  window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => applyTheme());
+}
 
 (async function start() {
-  let saved = "auto";
-  try { saved = localStorage.getItem("fl-theme") || "auto"; } catch (e) { /* ignore */ }
-  applyTheme(saved);
+  applyTheme();
   try {
     const res = await fetch("api/status", { cache: "no-store" });
     if (res.ok) { STATUS = await res.json(); LOCAL = !!STATUS.local; }
   } catch (e) { /* static dashboard */ }
   const badge = document.getElementById("mode-badge");
   badge.hidden = false;
-  badge.textContent = LOCAL ? "Local app" : "Read-only dashboard";
+  badge.textContent = LOCAL ? "local app" : "read-only";
+  badge.classList.toggle("local", LOCAL);
   document.querySelectorAll("[data-local]").forEach((el) => { el.hidden = !LOCAL; });
   window.addEventListener("hashchange", route);
   route();

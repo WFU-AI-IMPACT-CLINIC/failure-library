@@ -451,7 +451,8 @@ def test_site_build():
         os.makedirs(res)
         run = _mock_run_dir(res, {"multiply", "sort-words"}, lambda m: "ANSWER: 0")
         out = site.build(ROOT, SESSIONS, CASES, results_dir=res, out=os.path.join(d, "docs"))
-        for name in ("index.html", "app.js", "style.css", ".nojekyll"):
+        for name in ("index.html", "app.js", "style.css", ".nojekyll", "fonts/Geist-Regular.woff2",
+                     "fonts/GeistMono-Regular.woff2", "fonts/OFL.txt"):
             assert os.path.exists(os.path.join(out, name)), name
         cases = json.load(open(os.path.join(out, "data", "cases.json"), encoding="utf-8"))
         assert len(cases["cases"]) == len(CASES)
@@ -470,6 +471,9 @@ def test_published_dashboard_is_up_to_date():
     for name in ("index.html", "app.js", "style.css"):
         assert open(os.path.join(ROOT, "ui", name), encoding="utf-8").read() == \
             open(os.path.join(docs, name), encoding="utf-8").read(), name
+    for name in os.listdir(os.path.join(ROOT, "ui", "fonts")):
+        assert open(os.path.join(ROOT, "ui", "fonts", name), "rb").read() == \
+            open(os.path.join(docs, "fonts", name), "rb").read(), name
     from fl import runs
     with tempfile.TemporaryDirectory() as d:
         path = os.path.join(d, "cases.json")
@@ -525,6 +529,9 @@ def test_web_app_end_to_end():
             code, page = srv.call("")
             assert code == 200 and b"Failure Library" in page
             assert srv.call("app.js")[0] == 200 and srv.call("style.css")[0] == 200
+            code, font = srv.call("fonts/Geist-Regular.woff2")
+            assert code == 200 and font[:4] == b"wOF2"
+            assert srv.call("fonts/..%2f..%2fcases.yaml")[0] == 404
             code, st = srv.call("api/status")
             assert code == 200 and st["local"] and "mock" in st["providers"]
             code, cat = srv.call("data/cases.json")
