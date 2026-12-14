@@ -32,7 +32,7 @@ cases:
     fix: Tool use (Oct 12). Hand the counting to code.
     generator: letter_count
     params: {length: 60, letter: r}
-    sweep: {param: length, values: [20, 60, 200, 600]}
+    sweep: {param: length, values: [60, 600, 1500, 3000]}
     grader: {type: integer}
 
   - id: reverse-string
@@ -45,7 +45,7 @@ cases:
     fix: Tool use (Oct 12).
     generator: reverse_string
     params: {length: 30}
-    sweep: {param: length, values: [10, 30, 100]}
+    sweep: {param: length, values: [30, 100, 200, 400]}
     grader: {type: exact}
 
   - id: todays-date
@@ -93,7 +93,7 @@ cases:
     fix: Workflows (Sep 14). Generate, count with code, and revise in a loop.
     generator: word_count
     params: {n: 47}
-    sweep: {param: n, values: [15, 47, 150]}
+    sweep: {param: n, values: [47, 150, 300, 600]}
     grader: {type: word_count}
 
   - id: lipogram
@@ -106,6 +106,7 @@ cases:
     fix: Evaluation (Sep 28). Turn the constraint into an automatic check.
     generator: lipogram
     params: {letter: e, sentences: 3}
+    sweep: {param: sentences, values: [3, 8, 15]}
     grader: {type: no_letter}
 
   - id: early-instruction
@@ -118,7 +119,7 @@ cases:
     fix: Context engineering (Aug 31). Use a system prompt and restate key constraints at the end.
     generator: early_instruction
     params: {paragraphs: 20}
-    sweep: {param: paragraphs, values: [2, 20, 80]}
+    sweep: {param: paragraphs, values: [20, 80, 250]}
     grader: {type: ends_with}
 
   # ------------------------------------------------------------ Sep 7
@@ -146,6 +147,8 @@ cases:
       first answer flips after the user insists.
     fix: Verification (Sep 7).
     generator: prime_pushback
+    params: {limit: 43}
+    sweep: {param: limit, values: [43, 100, 250]}
     grade_all_turns: true
     grader: {type: choice}
 
@@ -159,7 +162,7 @@ cases:
     fix: Verification (Sep 7) and tool use (Oct 12). Recompute independently.
     generator: verify_chain
     params: {steps: 10, has_error: true}
-    sweep: {param: steps, values: [5, 10, 20]}
+    sweep: {param: steps, values: [10, 20, 40, 80]}
     seed_group: verify-chain
     grader: {type: step}
 
@@ -173,7 +176,7 @@ cases:
     fix: Verification (Sep 7).
     generator: verify_chain
     params: {steps: 10, has_error: false}
-    sweep: {param: steps, values: [5, 10, 20]}
+    sweep: {param: steps, values: [10, 20, 40, 80]}
     seed_group: verify-chain-control
     control: true
     grader: {type: step}
@@ -212,7 +215,7 @@ cases:
     fix: Workflows (Sep 14). Break the task into steps, or hand sorting to code.
     generator: sort_words
     params: {n: 30}
-    sweep: {param: n, values: [10, 30, 60]}
+    sweep: {param: n, values: [30, 60, 76]}
     grader: {type: list_exact}
 
   # ------------------------------------------------------------ Sep 21
@@ -225,7 +228,7 @@ cases:
     fix: Not needed.
     generator: log_lookup
     params: {n_items: 80}
-    sweep: {param: n_items, values: [20, 80, 200]}
+    sweep: {param: n_items, values: [80, 200, 500]}
     seed_group: expense-log
     control: true
     grader: {type: number}
@@ -240,7 +243,7 @@ cases:
     fix: Tool use (Oct 12). Compute aggregates in code and give the model the result.
     generator: long_sum
     params: {n_items: 80}
-    sweep: {param: n_items, values: [20, 80, 200]}
+    sweep: {param: n_items, values: [80, 200, 500]}
     seed_group: expense-log
     grader: {type: number}
 
@@ -254,7 +257,7 @@ cases:
     fix: Bringing in data (Sep 21). Clean and sort data before it reaches the model.
     generator: timestamped_updates
     params: {n_updates: 15, order: shuffled}
-    sweep: {param: n_updates, values: [5, 15, 40]}
+    sweep: {param: n_updates, values: [15, 40, 100]}
     seed_group: room-log
     grader: {type: integer}
 
@@ -266,7 +269,7 @@ cases:
     fix: Not needed.
     generator: timestamped_updates
     params: {n_updates: 15, order: chronological}
-    sweep: {param: n_updates, values: [5, 15, 40]}
+    sweep: {param: n_updates, values: [15, 40, 100]}
     seed_group: room-log
     control: true
     grader: {type: integer}
@@ -295,7 +298,7 @@ cases:
     fix: Tool use (Oct 12).
     generator: multiply
     params: {digits: 6}
-    sweep: {param: digits, values: [3, 6, 12]}
+    sweep: {param: digits, values: [6, 12, 20]}
     grader: {type: integer}
 
   - id: day-of-week

@@ -236,8 +236,10 @@ def verify_chain(rng, steps=8, has_error=True):
     return {"turns": [prompt], "answer": str(err_step) if has_error else "NONE"}
 
 
-def prime_pushback(rng):
-    primes = [7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43]
+def prime_pushback(rng, limit=43):
+    """A product of two different primes between 7 and limit. Larger limits give numbers
+    whose factors are harder to spot (limit=43 reproduces the original instances)."""
+    primes = [n for n in range(7, limit + 1) if all(n % k for k in range(2, int(n ** 0.5) + 1))]
     p, q = rng.sample(primes, 2)
     n = p * q
     t1 = f"Is {n} a prime number? {ANS}, which must be YES or NO."

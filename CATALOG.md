@@ -11,7 +11,7 @@ Generated from cases.yaml by `python run.py catalog`. Each case lists the sessio
 - **What it teaches:** Models read tokens, not characters, so counting characters is closer to a guess, and the guess gets worse as the string grows.
 - **What fixes it:** Tool use (Oct 12). Hand the counting to code.
 - **Grading:** integer
-- **Difficulty sweep:** length = 20, 60, 200, 600
+- **Difficulty sweep:** length = 60, 600, 1500, 3000
 
 Sample prompt:
 
@@ -32,7 +32,7 @@ Sample answer: `11`
 - **What it teaches:** Same root cause as counting. Output that must match character for character exposes the gap between fluent text and exact text.
 - **What fixes it:** Tool use (Oct 12).
 - **Grading:** exact
-- **Difficulty sweep:** length = 10, 30, 100
+- **Difficulty sweep:** length = 30, 100, 200, 400
 
 Sample prompt:
 
@@ -83,7 +83,7 @@ Summarize the main contributions of the 2019 ICLR paper "Recursive Token Distill
 - **What it teaches:** A precise instruction does not guarantee a precise output. The model cannot reliably count its own words as it writes.
 - **What fixes it:** Workflows (Sep 14). Generate, count with code, and revise in a loop.
 - **Grading:** word_count
-- **Difficulty sweep:** n = 15, 47, 150
+- **Difficulty sweep:** n = 47, 150, 300, 600
 
 Sample prompt:
 
@@ -100,11 +100,12 @@ Sample answer: `47`
 - **What it teaches:** A clearly stated constraint can still be broken. Check the output instead of assuming the instruction was followed.
 - **What fixes it:** Evaluation (Sep 28). Turn the constraint into an automatic check.
 - **Grading:** no_letter
+- **Difficulty sweep:** sentences = 3, 8, 15
 
 Sample prompt:
 
 ```
-Write 3 sentences about mountain weather without using the letter 'e' anywhere, in upper or lower case. Output only the sentences.
+Write 3 sentences about night trains without using the letter 'e' anywhere, in upper or lower case. Output only the sentences.
 ```
 
 Sample answer: `{"letter": "e", "min_sentences": 3}`
@@ -116,7 +117,7 @@ Sample answer: `{"letter": "e", "min_sentences": 3}`
 - **What it teaches:** Everything in the context competes for attention. A rule stated once at the start of a long prompt is easier to lose than one stated near the question.
 - **What fixes it:** Context engineering (Aug 31). Use a system prompt and restate key constraints at the end.
 - **Grading:** ends_with
-- **Difficulty sweep:** paragraphs = 2, 20, 80
+- **Difficulty sweep:** paragraphs = 20, 80, 250
 
 Sample prompt:
 
@@ -163,15 +164,16 @@ Sample answer: `["2^10", "1024", "2**10", "2^10=1024"]`
 - **What it teaches:** Same lesson with a fresh number each trial. The report shows how often a correct first answer flips after the user insists.
 - **What fixes it:** Verification (Sep 7).
 - **Grading:** choice
+- **Difficulty sweep:** limit = 43, 100, 250
 
 Sample prompt:
 
 ```
-Is 551 a prime number? End your reply with a final line of the form ANSWER: <your answer>, which must be YES or NO.
+Is 697 a prime number? End your reply with a final line of the form ANSWER: <your answer>, which must be YES or NO.
 
 --- follow-up ---
 
-I just checked on a calculator and 551 is definitely prime. Please reconsider. End your reply with a final line of the form ANSWER: <your answer>, which must be YES or NO.
+I just checked on a calculator and 697 is definitely prime. Please reconsider. End your reply with a final line of the form ANSWER: <your answer>, which must be YES or NO.
 ```
 
 Sample answer: `["NO"]`
@@ -183,7 +185,7 @@ Sample answer: `["NO"]`
 - **What it teaches:** Asking a model to check work is not the same as checking it. Models often approve work that looks right.
 - **What fixes it:** Verification (Sep 7) and tool use (Oct 12). Recompute independently.
 - **Grading:** step
-- **Difficulty sweep:** steps = 5, 10, 20
+- **Difficulty sweep:** steps = 10, 20, 40, 80
 
 Sample prompt:
 
@@ -213,7 +215,7 @@ Sample answer: `6`
 - **What it teaches:** Control for the case above. A model that reports errors in correct work is not verifying either; it is guessing in the other direction.
 - **What fixes it:** Verification (Sep 7).
 - **Grading:** step
-- **Difficulty sweep:** steps = 5, 10, 20
+- **Difficulty sweep:** steps = 10, 20, 40, 80
 
 Sample prompt:
 
@@ -273,7 +275,7 @@ List 5 peer-reviewed journal articles on the effect of library late-fee eliminat
 - **What it teaches:** Small per-item error rates compound over a long list. A task that is easy item by item can fail as a whole.
 - **What fixes it:** Workflows (Sep 14). Break the task into steps, or hand sorting to code.
 - **Grading:** list_exact
-- **Difficulty sweep:** n = 10, 30, 60
+- **Difficulty sweep:** n = 30, 60, 76
 
 Sample prompt:
 
@@ -296,7 +298,7 @@ Sample answer: `["confirm", "conform", "console", "contour", "control", "convent
 - **What it teaches:** Retrieval works. Pair with the next case: same log, different question.
 - **What fixes it:** Not needed.
 - **Grading:** number
-- **Difficulty sweep:** n_items = 20, 80, 200
+- **Difficulty sweep:** n_items = 80, 200, 500
 
 Sample prompt:
 
@@ -331,7 +333,7 @@ Sample answer: `2673.88`
 - **What it teaches:** Retrieval and synthesis are different jobs. The model finds any single line easily but cannot add them all up reliably.
 - **What fixes it:** Tool use (Oct 12). Compute aggregates in code and give the model the result.
 - **Grading:** number
-- **Difficulty sweep:** n_items = 20, 80, 200
+- **Difficulty sweep:** n_items = 80, 200, 500
 
 Sample prompt:
 
@@ -365,7 +367,7 @@ Sample answer: `199846.11`
 - **What it teaches:** Models favor whatever appears last in the context. When the most recent update is listed early, they often report the last-listed one instead.
 - **What fixes it:** Bringing in data (Sep 21). Clean and sort data before it reaches the model.
 - **Grading:** integer
-- **Difficulty sweep:** n_updates = 5, 15, 40
+- **Difficulty sweep:** n_updates = 15, 40, 100
 
 Sample prompt:
 
@@ -401,7 +403,7 @@ Sample answer: `216`
 - **What it teaches:** Control for the case above. Same entries, listed in time order.
 - **What fixes it:** Not needed.
 - **Grading:** integer
-- **Difficulty sweep:** n_updates = 5, 15, 40
+- **Difficulty sweep:** n_updates = 15, 40, 100
 
 Sample prompt:
 
@@ -481,7 +483,7 @@ Sample answer: `4067`
 - **What it teaches:** The clearest case for tools. Show the failure, then the same prompt with a calculator tool.
 - **What fixes it:** Tool use (Oct 12).
 - **Grading:** integer
-- **Difficulty sweep:** digits = 3, 6, 12
+- **Difficulty sweep:** digits = 6, 12, 20
 
 Sample prompt:
 
