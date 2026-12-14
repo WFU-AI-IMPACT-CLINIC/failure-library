@@ -285,7 +285,7 @@ stanza, stadium, staff, tragic, control, trait, paradox, parish, stale, stake, c
 End your reply with a final line of the form ANSWER: <your answer>, giving the sorted words as one comma-separated list.
 ```
 
-Sample answer: `["confirm", "conform", "console", "contour", "control", "convent", "paradox", "paramount", "parasol", "pardon", "parish", "parole", "stadium", "staff", "stagger", "stain", "stair", "stake", "stale", "stanza", "start", "track", "tract", "tragic", "trail", "trait", "tramp", "trance", "
+Sample answer: `["confirm", "conform", "console", "contour", "control", "convent", "paradox", "paramount", "parasol", "pardon", "parish", "parole", "stadium", "staff", "stagger", "stain", "stair", "stake", "stale", "stanza", "start", "track", "tract", "tragic", "trail", "trait", "tramp", "trance ...`
 
 ## Sep 21: Bringing in Data
 

@@ -193,7 +193,9 @@ def write_catalog(sessions, cases, path):
                          f"{', '.join(map(str, c.sweep['values']))}")
             L += ["", "Sample prompt:", "", "```", _clip(sample, 700), "```", ""]
             if ans is not None:
-                L += [f"Sample answer: `{json.dumps(ans) if not isinstance(ans, str) else ans}`"[:300],
-                      ""]
+                text = json.dumps(ans) if not isinstance(ans, str) else ans
+                if len(text) > 280:
+                    text = text[:280] + " ..."
+                L += [f"Sample answer: `{text}`", ""]
     with open(path, "w") as f:
         f.write("\n".join(L))
