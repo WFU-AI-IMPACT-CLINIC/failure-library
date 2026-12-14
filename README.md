@@ -15,7 +15,8 @@ the class.
 | `cases.yaml` | The case definitions. Edit this to add, retire or harden cases |
 | `run.py` | The command-line tool |
 | `fl/` | Generators, graders and model providers |
-| `tests/` | Checks that every answer key and grader is correct |
+| `tests/` | Checks that every answer key, grader, provider and command works |
+| `requirements.txt` | The one dependency (PyYAML) |
 | `results/` | One folder per run (created when you run it) |
 
 ## Setup
@@ -23,7 +24,7 @@ the class.
 Python 3.9 or later, plus PyYAML:
 
 ```
-pip install pyyaml
+pip install -r requirements.txt
 ```
 
 Set an API key for whichever provider you use:
@@ -76,6 +77,16 @@ Every case gets one of these statuses:
 - **No longer fails** (80% or more): retire it or raise the difficulty.
 - **Control OK / Control failing**: controls should pass. A control that fails means the
   prompt is the problem, not the model.
+- **Errored**: every trial hit an API or network error (a bad key, a rate limit, no
+  connection). The report's **Errors** section shows the message. Re-run those cases with
+  `--cases`.
+
+Each pass rate comes with a 95% confidence interval (the `ci_low` and `ci_high` columns in
+`summary.csv`). With 5 trials it is wide: 3 passes out of 5 fits anything from about 23% to
+88%. Use `--trials 20` or more for results you plan to report.
+
+`run.json` records the settings of each run, including the exact model version the API
+answered with (`model_reported`), so a run can be traced and repeated later.
 
 Swept cases show a **breaking point**, the first difficulty level where the model passes
 less than half the time. Multi-turn cases report how often a correct first answer
@@ -91,6 +102,16 @@ the `verdict` column with `pass` or `fail`, then:
 python run.py rescore results/RUN_FOLDER
 ```
 
+## Comparing runs
+
+```
+python run.py compare results/RUN_A results/RUN_B --save comparison.md
+```
+
+prints every case and variant side by side and flags the ones whose status changed, for
+example a case that went from **Fails reliably** to **No longer fails** between two years or
+two models.
+
 ## Each August
 
 1. Run the full set against the models students will use that term, through the API and at
@@ -98,7 +119,7 @@ python run.py rescore results/RUN_FOLDER
 2. For each case marked **No longer fails**, raise its sweep values in `cases.yaml` or retire it.
 3. Pull fresh transcripts from **Example failures** for the session slides.
 4. Keep the `results/` folder. Year over year, it shows which failure modes are fading and
-   which are not.
+   which are not. `python run.py compare` lays two runs side by side.
 
 ## Adding a case
 
@@ -124,13 +145,16 @@ by having seen the prompt before.
 
 | Grader | Checks |
 |---|---|
-| `integer`, `number`, `exact`, `choice`, `list_exact` | The reply's final `ANSWER:` line |
+| `integer`, `number`, `exact`, `choice`, `list_exact` | The reply's final `ANSWER:` line. Numbers are read after the last `=`, so `ANSWER: 12 × 3 = 36` counts as 36 |
+| `step` | A step number (`6`, `Step 6`) or `NONE`, for the verify-chain cases |
 | `word_count`, `no_letter`, `ends_with` | The whole reply |
 | `six_letter_states` | Specific to the impossible-states case |
 | `doi_check` | Looks up each DOI in Crossref and compares titles (needs internet) |
 | `manual` | Goes to `review.csv`. Add `rubric` and optionally `hint_pass_regex` for a suggestion |
 
-After editing, run `python tests/test_library.py` and `python run.py catalog`.
+After editing, run `python run.py catalog` and then `python tests/test_library.py` (the
+tests check that `CATALOG.md` is up to date). GitHub Actions runs the same tests on every
+push.
 
 ## Limits
 
