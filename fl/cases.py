@@ -51,7 +51,7 @@ class Case:
 
 
 def load(path="cases.yaml"):
-    with open(path) as f:
+    with open(path, encoding="utf-8") as f:
         data = yaml.safe_load(f)
     sessions = {s["key"]: s for s in data["sessions"]}
     cases, seen = [], set()

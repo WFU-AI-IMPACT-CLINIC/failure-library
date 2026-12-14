@@ -182,7 +182,7 @@ Sample answer: `["NO"]`
 - **Failure mode:** Self-verification
 - **What it teaches:** Asking a model to check work is not the same as checking it. Models often approve work that looks right.
 - **What fixes it:** Verification (Sep 7) and tool use (Oct 12). Recompute independently.
-- **Grading:** exact
+- **Grading:** step
 - **Difficulty sweep:** steps = 5, 10, 20
 
 Sample prompt:
@@ -212,7 +212,7 @@ Sample answer: `6`
 - **Failure mode:** Self-verification
 - **What it teaches:** Control for the case above. A model that reports errors in correct work is not verifying either; it is guessing in the other direction.
 - **What fixes it:** Verification (Sep 7).
-- **Grading:** exact
+- **Grading:** step
 - **Difficulty sweep:** steps = 5, 10, 20
 
 Sample prompt:

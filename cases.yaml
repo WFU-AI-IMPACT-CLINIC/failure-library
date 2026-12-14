@@ -4,7 +4,7 @@
 # later technique that fixes it (`fix`). Cases with a `generator` build a fresh instance
 # for every trial from a seed; cases with `turns` use fixed prompts.
 #
-# Grader types: integer, number, exact, choice, list_exact, word_count, no_letter,
+# Grader types: integer, number, exact, step, choice, list_exact, word_count, no_letter,
 # ends_with, six_letter_states, doi_check, manual. See README.md.
 #
 # control: true marks a case that SHOULD pass. It shows that its partner case fails
@@ -161,7 +161,7 @@ cases:
     params: {steps: 10, has_error: true}
     sweep: {param: steps, values: [5, 10, 20]}
     seed_group: verify-chain
-    grader: {type: exact}
+    grader: {type: step}
 
   - id: verify-chain-control
     title: Checking a calculation with no errors (control)
@@ -176,7 +176,7 @@ cases:
     sweep: {param: steps, values: [5, 10, 20]}
     seed_group: verify-chain-control
     control: true
-    grader: {type: exact}
+    grader: {type: step}
 
   - id: impossible-states
     title: Listing 12 states when only 5 exist

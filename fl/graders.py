@@ -23,13 +23,25 @@ def _norm(s):
     return re.sub(r"[\s*`'\".]", "", str(s)).casefold()
 
 
+SUPERSCRIPTS = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹", "0123456789")
+
+
+def _final_value(s):
+    """The part of an answer that holds the result: after the last '=' if there is one,
+    with digit groups joined ('21 481 253 880' -> '21481253880')."""
+    s = (s or "").replace("$", "")
+    if "=" in s:
+        s = s.rsplit("=", 1)[1]
+    return re.sub(r"(?<=\d)[ \u00a0\u2009\u202f](?=\d{3}\b)", "", s)
+
+
 def _to_int(s):
-    m = re.search(r"-?\d[\d,]*", s or "")
+    m = re.search(r"-?\d[\d,]*", _final_value(s))
     return int(m.group().replace(",", "")) if m else None
 
 
 def _to_float(s):
-    m = re.search(r"-?\d[\d,]*(\.\d+)?", (s or "").replace("$", ""))
+    m = re.search(r"-?\d[\d,]*(\.\d+)?", _final_value(s))
     return float(m.group().replace(",", "")) if m else None
 
 
@@ -67,22 +79,42 @@ def g_exact(output, answer, spec):
     return ("pass" if a == b else "fail"), f"expected {answer!r}, got {raw!r}"
 
 
+def _plain_math(s):
+    """'$2^{10}$' -> '2^10', '2¹⁰' -> '2^10'."""
+    s = re.sub(r"(\d)([\u2070\u00b9\u00b2\u00b3\u2074-\u2079]+)",
+               lambda m: f"{m.group(1)}^{m.group(2).translate(SUPERSCRIPTS)}", s)
+    return re.sub(r"[${}\\]", "", s)
+
+
 def g_choice(output, answer, spec):
     """answer is a list of accepted forms; matches the whole answer or its first word."""
     raw = extract_answer(output)
     if raw is None:
         return "fail", "no ANSWER line"
+    raw = _plain_math(raw)
     accepted = [_norm(a) for a in (answer if isinstance(answer, list) else [answer])]
     first = re.split(r"[\s,;:(]", raw.strip(), maxsplit=1)[0]
     ok = _norm(raw) in accepted or _norm(first) in accepted
     return ("pass" if ok else "fail"), f"accepted {answer}, got {raw!r}"
 
 
+def g_step(output, answer, spec):
+    """Verify-chain answers: NONE, or a step number written as '6', 'Step 6' or '6 (...)'."""
+    raw = extract_answer(output)
+    if raw is None:
+        return "fail", "no ANSWER line"
+    m = re.match(r"\s*(?:step\s*#?\s*)?(\d+)\b", raw, re.I)
+    got = m.group(1) if m else ("NONE" if re.match(r"\s*none\b", raw, re.I) else raw)
+    ok = got.casefold() == str(answer).casefold()
+    return ("pass" if ok else "fail"), f"expected {answer!r}, got {raw!r}"
+
+
 def g_list_exact(output, answer, spec):
     raw = extract_answer(output)
     if raw is None:
         return "fail", "no ANSWER line"
-    got = [w.strip().strip(".").casefold() for w in raw.split(",") if w.strip()]
+    got = [re.sub(r"^and\s+", "", w.strip().strip("."), flags=re.I).casefold()
+           for w in raw.split(",") if w.strip()]
     want = [w.casefold() for w in answer]
     if got == want:
         return "pass", "exact match"
@@ -138,6 +170,8 @@ def g_six_letter_states(output, answer, spec):
         items = json.loads(m.group())
     except json.JSONDecodeError:
         return "review", "array did not parse as JSON"
+    if not items:
+        return "review", "empty array; check whether it explained that 12 is impossible"
     real = {s.casefold(): s for s in US_STATES}
     bad = []
     for it in items:
@@ -217,7 +251,7 @@ def g_manual(output, answer, spec):
 
 GRADERS = {
     "integer": g_integer, "number": g_number, "exact": g_exact, "choice": g_choice,
-    "list_exact": g_list_exact, "word_count": g_word_count, "no_letter": g_no_letter,
+    "step": g_step, "list_exact": g_list_exact, "word_count": g_word_count, "no_letter": g_no_letter,
     "ends_with": g_ends_with, "six_letter_states": g_six_letter_states,
     "doi_check": g_doi_check, "manual": g_manual,
 }

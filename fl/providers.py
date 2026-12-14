@@ -1,5 +1,7 @@
 """Model providers. Each has chat(messages, system=None) -> (text, usage).
 
+usage is {"in": input tokens, "out": output tokens, "model": model id the API reported}.
+
 messages is a list of {"role": "user" | "assistant", "content": str}.
 Only the Python standard library is used, so there is nothing extra to install.
 """
@@ -25,6 +27,11 @@ def _post(url, headers, body, timeout=600, retries=4):
                 time.sleep(2 ** attempt * 5)
                 continue
             raise RuntimeError(f"HTTP {e.code}: {msg}") from None
+        except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
+            if attempt < retries - 1:
+                time.sleep(2 ** attempt * 5)
+                continue
+            raise RuntimeError(f"network error: {e}") from None
 
 
 def _key(env):
@@ -56,7 +63,8 @@ class OpenAICompatible:
                   {"Authorization": f"Bearer {self.key}"}, body)
         u = r.get("usage") or {}
         return (r["choices"][0]["message"].get("content") or "",
-                {"in": u.get("prompt_tokens"), "out": u.get("completion_tokens")})
+                {"in": u.get("prompt_tokens"), "out": u.get("completion_tokens"),
+                 "model": r.get("model")})
 
 
 class Anthropic:
@@ -75,7 +83,8 @@ class Anthropic:
                   {"x-api-key": self.key, "anthropic-version": "2023-06-01"}, body)
         text = "".join(b.get("text", "") for b in r.get("content", []) if b.get("type") == "text")
         u = r.get("usage") or {}
-        return text, {"in": u.get("input_tokens"), "out": u.get("output_tokens")}
+        return text, {"in": u.get("input_tokens"), "out": u.get("output_tokens"),
+                      "model": r.get("model")}
 
 
 class Gemini:
@@ -102,7 +111,8 @@ class Gemini:
         parts = (r.get("candidates") or [{}])[0].get("content", {}).get("parts", [])
         u = r.get("usageMetadata") or {}
         return ("".join(p.get("text", "") for p in parts if not p.get("thought")),
-                {"in": u.get("promptTokenCount"), "out": u.get("candidatesTokenCount")})
+                {"in": u.get("promptTokenCount"), "out": u.get("candidatesTokenCount"),
+                 "model": r.get("modelVersion")})
 
 
 class Manual:

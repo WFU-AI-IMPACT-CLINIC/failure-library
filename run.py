@@ -6,6 +6,7 @@
   python run.py run --provider anthropic --model MODEL_ID
   python run.py rescore results/RUN_FOLDER
   python run.py catalog
+  python run.py compare results/RUN_A results/RUN_B
 """
 import argparse
 import datetime
@@ -86,8 +87,11 @@ def cmd_run(args):
     os.makedirs(out, exist_ok=True)
     meta = {"provider": args.provider, "model": args.model, "date": stamp, "trials": trials,
             "seed": args.seed, "sweep": use_sweep, "base_url": args.base_url,
+            "temperature": args.temperature, "max_tokens": args.max_tokens,
+            "model_reported": next((r["model_reported"] for r in results
+                                    if r.get("model_reported")), None),
             "cases": [c.id for c in cases]}
-    with open(os.path.join(out, "run.json"), "w") as f:
+    with open(os.path.join(out, "run.json"), "w", encoding="utf-8") as f:
         json.dump(meta, f, indent=2)
     _write_outputs(results, meta, sessions, cases, out)
 
@@ -104,7 +108,7 @@ def _write_outputs(results, meta, sessions, cases, out):
 
 def cmd_rescore(args):
     sessions, cases = _load()
-    with open(os.path.join(args.run_dir, "run.json")) as f:
+    with open(os.path.join(args.run_dir, "run.json"), encoding="utf-8") as f:
         meta = json.load(f)
     results = runner.load_jsonl(os.path.join(args.run_dir, "results.jsonl"))
     changed = report.apply_review(results, os.path.join(args.run_dir, "review.csv"))
@@ -118,6 +122,15 @@ def cmd_catalog(args):
     path = os.path.join(HERE, "CATALOG.md")
     report.write_catalog(sessions, cases, path)
     print(f"Wrote {path}")
+
+
+def cmd_compare(args):
+    text = report.compare(args.run_a, args.run_b)
+    print(text)
+    if args.save:
+        with open(args.save, "w", encoding="utf-8") as f:
+            f.write(text)
+        print(f"Saved to {args.save}")
 
 
 def main():
@@ -154,6 +167,12 @@ def main():
     rs.set_defaults(fn=cmd_rescore)
 
     sub.add_parser("catalog", help="rebuild CATALOG.md").set_defaults(fn=cmd_catalog)
+
+    cp = sub.add_parser("compare", help="compare two runs case by case")
+    cp.add_argument("run_a")
+    cp.add_argument("run_b")
+    cp.add_argument("--save", help="also write the comparison to this Markdown file")
+    cp.set_defaults(fn=cmd_compare)
 
     args = p.parse_args()
     args.fn(args)

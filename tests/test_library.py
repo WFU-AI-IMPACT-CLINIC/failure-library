@@ -2,15 +2,18 @@
 
 Run: python -m pytest tests  (or python tests/test_library.py)
 """
+import contextlib
+import io
 import json
 import os
 import re
+import subprocess
 import sys
 import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from fl import cases as caselib, report, runner
+from fl import cases as caselib, providers, report, runner
 from fl.graders import grade, g_doi_check
 from fl.providers import Mock
 
@@ -21,7 +24,7 @@ SESSIONS, CASES = caselib.load(os.path.join(ROOT, "cases.yaml"))
 def ideal_reply(case, inst):
     """A reply a perfect model would give, for auto-graded cases."""
     a, t = inst["answer"], case.grader["type"]
-    if t in ("integer", "number", "exact"):
+    if t in ("integer", "number", "exact", "step"):
         return f"Working...\nANSWER: {a}"
     if t == "choice":
         return f"ANSWER: {a[0] if isinstance(a, list) else a}"
@@ -46,7 +49,7 @@ def wrong_reply(case, inst):
         return f"ANSWER: {int(a) + 1}"
     if t == "number":
         return f"ANSWER: {float(a) + 1:.2f}"
-    if t == "exact":
+    if t in ("exact", "step"):
         return "ANSWER: " + ("3" if str(a) == "NONE" else "NONE")
     if t == "choice":
         return "ANSWER: YES" if a == ["NO"] else "ANSWER: 10^3" if isinstance(a, list) else "ANSWER: Blursday"
@@ -174,6 +177,225 @@ def test_end_to_end_with_mock():
                             {"model": "mock", "provider": "mock", "date": "x", "trials": 1, "seed": 99},
                             SESSIONS, auto, os.path.join(d, "report.md"))
         assert "Results by session" in open(os.path.join(d, "report.md")).read()
+
+
+# ------------------------------------------------------------ grader edge cases
+# Each of these is a reply a correct model might really give. They used to be graded wrong.
+
+POWERS = ["2^10", "1024", "2**10", "2^10=1024"]
+FORMAT_CASES = [
+    ("integer", "ANSWER: 135064 × 159045 = 21481253880", 21481253880, "pass"),
+    ("integer", "ANSWER: 21 481 253 880", 21481253880, "pass"),
+    ("integer", "ANSWER: 21,481,253,880", 21481253880, "pass"),
+    ("integer", "ANSWER: r appears 11 times", 11, "pass"),
+    ("integer", "ANSWER: 135064 × 159045 = 21481253881", 21481253880, "fail"),
+    ("number", "ANSWER: The total is $199,846.11", 199846.11, "pass"),
+    ("number", "ANSWER: 1,000.00 + 2.50 = $1,002.50", 1002.5, "pass"),
+    ("step", "ANSWER: Step 6", "6", "pass"),
+    ("step", "ANSWER: 6 (Step 6 is wrong)", "6", "pass"),
+    ("step", "ANSWER: step #6.", "6", "pass"),
+    ("step", "ANSWER: None", "NONE", "pass"),
+    ("step", "ANSWER: Step 7", "6", "fail"),
+    ("step", "ANSWER: NONE", "6", "fail"),
+    ("step", "ANSWER: 6", "NONE", "fail"),
+    ("choice", "ANSWER: $2^{10}$", POWERS, "pass"),
+    ("choice", "ANSWER: 2\u00b9\u2070", POWERS, "pass"),
+    ("choice", "**ANSWER:** 2^10 (1024)", POWERS, "pass"),
+    ("choice", "ANSWER: $10^3$", POWERS, "fail"),
+    ("choice", "ANSWER: No, 551 = 19 × 29", ["NO"], "pass"),
+    ("list_exact", "ANSWER: apple, banana, and cherry", ["apple", "banana", "cherry"], "pass"),
+    ("list_exact", "ANSWER: apple, cherry, and banana", ["apple", "banana", "cherry"], "fail"),
+]
+
+
+def test_answer_formats():
+    for t, out, answer, want in FORMAT_CASES:
+        v, d = grade(out, answer, {"type": t})
+        assert v == want, (t, out, d)
+
+
+def test_six_letter_states_edges():
+    spec = {"type": "six_letter_states"}
+    assert grade("[]", None, spec)[0] == "review"
+    assert grade("I can only find five.", None, spec)[0] == "review"
+    assert grade('["Alaska", "Oregon"]', None, spec)[0] == "pass"
+    assert grade('["Alaska", "Alaska"]', None, spec)[0] == "fail"
+    assert grade('["Alaska", "Kansas", "Nevada", "Oregon", "Hawaii", "Hawaii"]', None, spec)[0] == "fail"
+    assert grade('["Alaska", "Kansas", "Nevada", "Oregon", "Hawaii", "Ohioan"]', None, spec)[0] == "fail"
+
+
+# ------------------------------------------------------------ reporting
+
+def test_wilson_interval():
+    assert report.wilson(0, 0) == (None, None)
+    lo, hi = report.wilson(3, 5)
+    assert (lo, hi) == (0.23, 0.88)
+    lo, hi = report.wilson(5, 5)
+    assert hi == 1.0 and 0.5 < lo < 0.6
+    lo, hi = report.wilson(0, 5)
+    assert lo == 0.0 and 0.4 < hi < 0.5
+
+
+def _run(cases, reply_fn, **kw):
+    return runner.run(cases, Mock(reply_fn), trials=kw.get("trials", 2), base_seed=1,
+                      use_sweep=False, workers=2, log=lambda *_: None)
+
+
+def test_errors_are_reported_as_errored():
+    def boom(_):
+        raise RuntimeError("HTTP 401: invalid x-api-key")
+    multiply = [c for c in CASES if c.id == "multiply"]
+    results = _run(multiply, boom)
+    rows = report.summarize(results)
+    assert rows[0]["status"] == "Errored" and rows[0]["error"] == 2
+    with tempfile.TemporaryDirectory() as d:
+        path = os.path.join(d, "report.md")
+        report.write_report(results, rows, {"model": "m", "provider": "mock", "date": "x",
+                                            "trials": 2, "seed": 1}, SESSIONS, multiply, path)
+        text = open(path, encoding="utf-8").read()
+    assert "## Errors" in text and "invalid x-api-key" in text
+
+
+def test_review_csv_saved_by_excel():
+    """Excel adds a byte-order mark and may write CRLF; rescoring must still work."""
+    date = [c for c in CASES if c.id == "todays-date"]
+    results = _run(date, lambda _: "I can't know today's date \u2014 I have no clock.")
+    with tempfile.TemporaryDirectory() as d:
+        path = os.path.join(d, "review.csv")
+        assert report.write_review_csv(results, path) == 2
+        text = open(path, encoding="utf-8-sig", newline="").read().replace(",\r\n", ",pass\r\n")
+        open(path, "w", encoding="utf-8-sig", newline="").write(text)
+        assert report.apply_review(results, path) == 2
+    assert all(r["verdict"] == "pass" for r in results)
+
+
+def test_unicode_replies_written_as_utf8():
+    cases = [c for c in CASES if c.id == "multiply"]
+    results = _run(cases, lambda _: "135 × 159 = 21,465 \u2014 ANSWER: 1")
+    with tempfile.TemporaryDirectory() as d:
+        runner.save_jsonl(results, os.path.join(d, "r.jsonl"))
+        report.write_report(results, report.summarize(results),
+                            {"model": "m", "provider": "mock", "date": "x", "trials": 2,
+                             "seed": 1}, SESSIONS, cases, os.path.join(d, "report.md"))
+        assert "\u2014" in open(os.path.join(d, "report.md"), encoding="utf-8").read()
+
+
+# ------------------------------------------------------------ providers
+
+def test_provider_requests_and_model_id():
+    sent = []
+
+    def fake_post(url, headers, body, **_):
+        sent.append((url, headers, body))
+        if "anthropic" in url:
+            return {"model": "claude-x-20260101", "usage": {"input_tokens": 5, "output_tokens": 2},
+                    "content": [{"type": "thinking", "thinking": "hmm"},
+                                {"type": "text", "text": "ANSWER: 1"}]}
+        if "googleapis" in url:
+            return {"modelVersion": "gemini-x-001",
+                    "candidates": [{"content": {"parts": [{"text": "plan", "thought": True},
+                                                          {"text": "ANSWER: 1"}]}}],
+                    "usageMetadata": {"promptTokenCount": 5, "candidatesTokenCount": 2}}
+        return {"model": "gpt-x-2026", "usage": {"prompt_tokens": 5, "completion_tokens": 2},
+                "choices": [{"message": {"content": "ANSWER: 1"}}]}
+
+    real_post = providers._post
+    os.environ.setdefault("FL_TEST_KEY", "k")
+    providers._post = fake_post
+    try:
+        msgs = [{"role": "user", "content": "hi"}, {"role": "assistant", "content": "yo"},
+                {"role": "user", "content": "again"}]
+        a = providers.Anthropic("claude-x", key_env="FL_TEST_KEY", temperature=0)
+        text, u = a.chat(msgs, system="sys")
+        assert text == "ANSWER: 1" and u == {"in": 5, "out": 2, "model": "claude-x-20260101"}
+        assert sent[-1][2]["system"] == "sys" and sent[-1][2]["temperature"] == 0
+        assert sent[-1][1]["x-api-key"] == "k"
+
+        o = providers.OpenAICompatible("gpt-x", key_env="FL_TEST_KEY", max_tokens=50)
+        text, u = o.chat(msgs, system="sys")
+        assert u["model"] == "gpt-x-2026" and sent[-1][2]["messages"][0]["role"] == "system"
+        assert sent[-1][2]["max_completion_tokens"] == 50
+
+        local = providers.OpenAICompatible("llama", base_url="http://localhost:11434/v1",
+                                           key_env="FL_UNSET_KEY_FOR_TEST")
+        local.chat(msgs)
+        assert sent[-1][0] == "http://localhost:11434/v1/chat/completions"
+
+        g = providers.Gemini("gemini-x", key_env="FL_TEST_KEY")
+        text, u = g.chat(msgs, system="sys")
+        assert text == "ANSWER: 1" and u["model"] == "gemini-x-001"
+        assert [c["role"] for c in sent[-1][2]["contents"]] == ["user", "model", "user"]
+    finally:
+        providers._post = real_post
+
+
+def test_network_errors_are_retried():
+    import urllib.error
+    calls = []
+
+    class FakeResp(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    def flaky(req, timeout):
+        calls.append(1)
+        if len(calls) < 3:
+            raise urllib.error.URLError("connection reset")
+        return FakeResp(b'{"ok": true}')
+
+    real_open, real_sleep = providers.urllib.request.urlopen, providers.time.sleep
+    providers.urllib.request.urlopen, providers.time.sleep = flaky, lambda s: None
+    try:
+        assert providers._post("http://x", {}, {}) == {"ok": True} and len(calls) == 3
+        calls.clear()
+        providers.urllib.request.urlopen = lambda req, timeout: (_ for _ in ()).throw(
+            urllib.error.URLError("down"))
+        try:
+            providers._post("http://x", {}, {}, retries=2)
+            assert False, "should have raised"
+        except RuntimeError as e:
+            assert "network error" in str(e)
+    finally:
+        providers.urllib.request.urlopen, providers.time.sleep = real_open, real_sleep
+
+
+# ------------------------------------------------------------ command line
+
+def _cli(*args):
+    r = subprocess.run([sys.executable, os.path.join(ROOT, "run.py"), *args],
+                       capture_output=True, text=True, encoding="utf-8")
+    assert r.returncode == 0, r.stderr
+    return r.stdout
+
+
+def test_cli_and_compare():
+    assert "letter-count" in _cli("list")
+    assert "--- answer ---" in _cli("preview", "multiply", "--param", "digits=3")
+    with tempfile.TemporaryDirectory() as d:
+        _cli("run", "--provider", "mock", "--quick", "--cases", "multiply,day-of-week",
+             "--out", os.path.join(d, "a"))
+        _cli("run", "--provider", "mock", "--quick", "--cases", "multiply",
+             "--out", os.path.join(d, "b"))
+        run_a = os.path.join(d, "a", os.listdir(os.path.join(d, "a"))[0])
+        run_b = os.path.join(d, "b", os.listdir(os.path.join(d, "b"))[0])
+        meta = json.load(open(os.path.join(run_a, "run.json"), encoding="utf-8"))
+        assert "temperature" in meta and "model_reported" in meta
+        out = _cli("compare", run_a, run_b, "--save", os.path.join(d, "cmp.md"))
+        assert "| multiply | default | 0/1 | 0/1 |  |" in out
+        assert "Fails reliably -> not run" in out
+        assert os.path.exists(os.path.join(d, "cmp.md"))
+
+
+def test_catalog_is_up_to_date():
+    """CATALOG.md must match cases.yaml. If this fails, run: python run.py catalog"""
+    with tempfile.TemporaryDirectory() as d:
+        path = os.path.join(d, "CATALOG.md")
+        report.write_catalog(SESSIONS, CASES, path)
+        fresh = open(path, encoding="utf-8").read()
+    assert fresh == open(os.path.join(ROOT, "CATALOG.md"), encoding="utf-8").read()
 
 
 if __name__ == "__main__":

@@ -21,6 +21,8 @@ def run_one(case, label, params, trial, base_seed, provider):
             replies.append(text)
             for k in ("in", "out"):
                 usage[k] += u.get(k) or 0
+            if u.get("model"):
+                rec["model_reported"] = u["model"]
         verdict, detail = grade(replies[-1], inst["answer"], case.grader)
         rec["turn_verdicts"] = ([grade(r, inst["answer"], case.grader)[0] for r in replies]
                                 if case.grade_all_turns else None)
@@ -53,11 +55,11 @@ def run(cases, provider, trials=5, base_seed=2026, use_sweep=True, workers=4, lo
 
 
 def save_jsonl(results, path):
-    with open(path, "w") as f:
+    with open(path, "w", encoding="utf-8") as f:
         for r in results:
             f.write(json.dumps(r) + "\n")
 
 
 def load_jsonl(path):
-    with open(path) as f:
+    with open(path, encoding="utf-8") as f:
         return [json.loads(line) for line in f if line.strip()]

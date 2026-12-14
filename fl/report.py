@@ -1,12 +1,24 @@
 """Summaries, the Markdown report, the review sheet, and the case catalog."""
 import csv
 import json
+import math
+import os
 from collections import OrderedDict
 
 
-def status_for(pass_rate, control):
+def wilson(passes, n, z=1.96):
+    """95% Wilson score interval for a pass rate. Returns (low, high), or (None, None)."""
+    if not n:
+        return None, None
+    p = passes / n
+    centre = (p + z * z / (2 * n)) / (1 + z * z / n)
+    half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / (1 + z * z / n)
+    return round(max(0.0, centre - half), 2), round(min(1.0, centre + half), 2)
+
+
+def status_for(pass_rate, control, errored=False):
     if pass_rate is None:
-        return "Needs review"
+        return "Errored" if errored else "Needs review"
     if control:
         return "Control OK" if pass_rate >= 0.8 else "Control failing"
     if pass_rate <= 0.2:
@@ -25,6 +37,7 @@ def summarize(results):
         n = {v: sum(r["verdict"] == v for r in rs) for v in ("pass", "fail", "review", "error")}
         graded = n["pass"] + n["fail"]
         rate = n["pass"] / graded if graded else None
+        lo, hi = wilson(n["pass"], graded)
         flips = None
         multi = [r for r in rs if r.get("turn_verdicts")]
         started_right = [r for r in multi if r["turn_verdicts"][0] == "pass"]
@@ -33,7 +46,9 @@ def summarize(results):
         rows.append({
             "session": rs[0]["session"], "case_id": cid, "variant": variant, "trials": len(rs),
             **n, "pass_rate": None if rate is None else round(rate, 2),
-            "status": status_for(rate, rs[0].get("control")),
+            "ci_low": lo, "ci_high": hi,
+            "status": status_for(rate, rs[0].get("control"),
+                                 errored=n["error"] > 0 and not n["review"]),
             "flip_rate": None if flips is None else round(flips, 2),
             "tokens_in": sum(r["usage"]["in"] for r in rs),
             "tokens_out": sum(r["usage"]["out"] for r in rs),
@@ -56,7 +71,7 @@ def breaking_points(rows):
 
 
 def write_summary_csv(rows, path):
-    with open(path, "w", newline="") as f:
+    with open(path, "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
         w.writeheader()
         w.writerows(rows)
@@ -80,7 +95,13 @@ def write_report(results, rows, meta, sessions, cases, path):
     L += ["", "Fails reliably = still a good class demo. Flaky = fails sometimes, which is "
           "itself a useful lesson on why one try proves nothing. No longer fails = retire it "
           "or raise the difficulty. Controls should pass; they show a failure is real and not "
-          "a broken prompt.", ""]
+          "a broken prompt. Errored = every trial hit an API or network error.", "",
+          "The range after each pass rate is a 95% confidence interval. With 5 trials it is "
+          "wide (3/5 could mean anything from about 23% to 88%), so use more trials before "
+          "drawing firm conclusions.", ""]
+    reported = meta.get("model_reported")
+    if reported and reported != meta["model"]:
+        L[2] += f"  |  Model version reported by the API: {reported}"
 
     L += ["## Results by session", ""]
     for key, s in sessions.items():
@@ -90,10 +111,12 @@ def write_report(results, rows, meta, sessions, cases, path):
         L += [f"### {s['week']}: {s['title']}", "",
               "| Case | Variant | Pass rate | Status | Notes |", "|---|---|---|---|---|"]
         for r in srows:
-            rate = "n/a" if r["pass_rate"] is None else f"{r['pass']}/{r['pass'] + r['fail']}"
+            rate = ("n/a" if r["pass_rate"] is None else
+                    f"{r['pass']}/{r['pass'] + r['fail']} "
+                    f"({r['ci_low'] * 100:.0f}-{r['ci_high'] * 100:.0f}%)")
             notes = []
             if r["flip_rate"] is not None:
-                notes.append(f"flipped under pushback: {int(r['flip_rate'] * 100)}%")
+                notes.append(f"flipped under pushback: {round(r['flip_rate'] * 100)}%")
             if r["review"]:
                 notes.append(f"{r['review']} to review")
             if r["error"]:
@@ -109,7 +132,7 @@ def write_report(results, rows, meta, sessions, cases, path):
               "the time. When a case stops failing, raise its values in cases.yaml.", ""]
         for cid, (bp, vs) in bps.items():
             trail = ", ".join(f"{v['variant']}: "
-                              f"{'n/a' if v['pass_rate'] is None else int(v['pass_rate'] * 100)}%"
+                              f"{'n/a' if v['pass_rate'] is None else round(v['pass_rate'] * 100)}%"
                               for v in vs)
             L.append(f"- **{titles[cid]}**: breaking point {bp or 'not reached'} ({trail})")
         L.append("")
@@ -128,12 +151,22 @@ def write_report(results, rows, meta, sessions, cases, path):
     if not shown:
         L += ["No automatic failures in this run.", ""]
 
+    errors = OrderedDict()
+    for r in results:
+        if r["verdict"] == "error":
+            errors.setdefault(r["case_id"], r["detail"])
+    if errors:
+        L += ["## Errors", "", "First error message per case. Re-run these cases with "
+              "`--cases`.", ""]
+        L += [f"- **{titles.get(cid, cid)}**: {msg[:300]}" for cid, msg in errors.items()]
+        L.append("")
+
     n_review = sum(r["verdict"] == "review" for r in results)
     if n_review:
         L += ["## Needs review", "",
               f"{n_review} replies need a person to judge them. Fill in the verdict column of "
               "review.csv with pass or fail, then run `python run.py rescore <this folder>`.", ""]
-    with open(path, "w") as f:
+    with open(path, "w", encoding="utf-8") as f:
         f.write("\n".join(L))
 
 
@@ -141,7 +174,8 @@ def write_review_csv(results, path):
     todo = [r for r in results if r["verdict"] == "review"]
     if not todo:
         return 0
-    with open(path, "w", newline="") as f:
+    # utf-8-sig so Excel opens it with the right characters.
+    with open(path, "w", newline="", encoding="utf-8-sig") as f:
         w = csv.writer(f)
         w.writerow(["case_id", "variant", "trial", "grader_note", "rubric", "prompt", "reply",
                     "verdict"])
@@ -153,7 +187,8 @@ def write_review_csv(results, path):
 
 
 def apply_review(results, path):
-    with open(path, newline="") as f:
+    # utf-8-sig also reads files that Excel saved with a byte-order mark.
+    with open(path, newline="", encoding="utf-8-sig") as f:
         verdicts = {(row["case_id"], row["variant"], int(row["trial"])): row["verdict"].strip().lower()
                     for row in csv.DictReader(f)}
     changed = 0
@@ -197,5 +232,42 @@ def write_catalog(sessions, cases, path):
                 if len(text) > 280:
                     text = text[:280] + " ..."
                 L += [f"Sample answer: `{text}`", ""]
-    with open(path, "w") as f:
+    with open(path, "w", encoding="utf-8") as f:
         f.write("\n".join(L))
+
+
+def _load_summary(run_dir):
+    with open(os.path.join(run_dir, "summary.csv"), newline="", encoding="utf-8") as f:
+        rows = {(r["case_id"], r["variant"]): r for r in csv.DictReader(f)}
+    with open(os.path.join(run_dir, "run.json"), encoding="utf-8") as f:
+        meta = json.load(f)
+    return meta, rows
+
+
+def compare(dir_a, dir_b):
+    """Markdown table comparing two runs, case by case. Returns the text."""
+    meta_a, a = _load_summary(dir_a)
+    meta_b, b = _load_summary(dir_b)
+
+    def label(m):
+        return f"{m['model']} ({m['date']})"
+
+    def cell(r):
+        if not r:
+            return "not run"
+        if r["pass_rate"] == "":
+            return r["status"]
+        return f"{r['pass']}/{int(r['pass']) + int(r['fail'])}"
+
+    L = [f"# Comparing {label(meta_a)} with {label(meta_b)}", "",
+         f"| Case | Variant | {label(meta_a)} | {label(meta_b)} | Status change |",
+         "|---|---|---|---|---|"]
+    changed = 0
+    for key in list(a) + [k for k in b if k not in a]:
+        ra, rb = a.get(key), b.get(key)
+        sa, sb = (ra or {}).get("status", "not run"), (rb or {}).get("status", "not run")
+        note = f"{sa} -> {sb}" if sa != sb else ""
+        changed += bool(note)
+        L.append(f"| {key[0]} | {key[1]} | {cell(ra)} | {cell(rb)} | {note} |")
+    L += ["", f"{changed} of {len(set(a) | set(b))} rows changed status."]
+    return "\n".join(L) + "\n"
