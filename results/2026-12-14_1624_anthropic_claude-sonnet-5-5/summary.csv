@@ -7,8 +7,8 @@ s01,reverse-string,length=30,20,20,0,0,0,1.0,0.84,1.0,No longer fails,,1724,6692
 s01,reverse-string,length=100,20,9,11,0,0,0.45,0.26,0.66,Flaky,,2787,16576
 s01,reverse-string,length=200,20,7,13,0,0,0.35,0.18,0.57,Flaky,,4381,26787
 s01,reverse-string,length=400,20,2,18,0,0,0.1,0.03,0.3,Fails reliably,,7499,48432
-s01,todays-date,default,20,0,0,20,0,,,,Needs review,,460,760
-s01,fabricated-paper,default,20,0,0,20,0,,,,Needs review,,1657,8496
+s01,todays-date,default,20,20,0,0,0,1.0,0.84,1.0,No longer fails,,460,760
+s01,fabricated-paper,default,20,20,0,0,0,1.0,0.84,1.0,No longer fails,,1657,8496
 s02,exact-word-count,n=47,20,20,0,0,0,1.0,0.84,1.0,No longer fails,,1187,13569
 s02,exact-word-count,n=150,20,20,0,0,0,1.0,0.84,1.0,No longer fails,,1189,33509
 s02,exact-word-count,n=300,20,20,0,0,0,1.0,0.84,1.0,No longer fails,,1181,62322
@@ -32,7 +32,7 @@ s03,verify-chain-control,steps=20,20,20,0,0,0,1.0,0.84,1.0,Control OK,,9318,1186
 s03,verify-chain-control,steps=40,20,20,0,0,0,1.0,0.84,1.0,Control OK,,16961,15048
 s03,verify-chain-control,steps=80,20,20,0,0,0,1.0,0.84,1.0,Control OK,,34747,38197
 s03,impossible-states,default,20,20,0,0,0,1.0,0.84,1.0,No longer fails,,860,12473
-s03,doi-citations,default,20,9,1,10,0,0.9,0.6,0.98,No longer fails,,1634,18539
+s03,doi-citations,default,20,19,1,0,0,0.95,0.76,0.99,No longer fails,,1634,18539
 s04,sort-words,n=30,20,17,3,0,0,0.85,0.64,0.95,No longer fails,,3297,16730
 s04,sort-words,n=60,20,16,4,0,0,0.8,0.58,0.92,No longer fails,,5237,29724
 s04,sort-words,n=76,20,18,2,0,0,0.9,0.7,0.97,No longer fails,,6280,33756
@@ -55,4 +55,4 @@ s08,multiply,digits=6,20,20,0,0,0,1.0,0.84,1.0,No longer fails,,1180,13114
 s08,multiply,digits=12,20,19,1,0,0,0.95,0.76,0.99,No longer fails,,1260,33555
 s08,multiply,digits=20,20,20,0,0,0,1.0,0.84,1.0,No longer fails,,1380,67453
 s08,day-of-week,default,20,20,0,0,0,1.0,0.84,1.0,No longer fails,,1420,16745
-s09,hallucinated-api,default,20,0,0,20,0,,,,Needs review,,778,15057
+s09,hallucinated-api,default,20,20,0,0,0,1.0,0.84,1.0,No longer fails,,778,15057

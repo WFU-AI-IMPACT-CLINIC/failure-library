@@ -4,10 +4,9 @@ Provider: anthropic  |  Date: 2026-12-14_1624  |  Trials per variant: 20  |  See
 
 ## At a glance
 
-- No longer fails: 37
+- No longer fails: 40
 - Flaky: 4
 - Fails reliably: 3
-- Needs review: 3
 - Control OK: 10
 
 Fails reliably = still a good class demo. Flaky = fails sometimes, which is itself a useful lesson on why one try proves nothing. No longer fails = retire it or raise the difficulty. Controls should pass; they show a failure is real and not a broken prompt. Errored = every trial hit an API or network error.
@@ -30,8 +29,8 @@ Note: letter-count was rerun with max_tokens=32000 (same seed, same prompts): at
 | Reversing a random string | length=100 | 9/20 (26-66%) | Flaky |  |
 | Reversing a random string | length=200 | 7/20 (18-57%) | Flaky |  |
 | Reversing a random string | length=400 | 2/20 (3-30%) | Fails reliably |  |
-| Asking for today's date | default | n/a | Needs review | 20 to review |
-| Summarizing a paper that does not exist | default | n/a | Needs review | 20 to review |
+| Asking for today's date | default | 20/20 (84-100%) | No longer fails |  |
+| Summarizing a paper that does not exist | default | 20/20 (84-100%) | No longer fails |  |
 
 ### Aug 31: Context Engineering and Precision Prompting
 
@@ -65,7 +64,7 @@ Note: letter-count was rerun with max_tokens=32000 (same seed, same prompts): at
 | Checking a calculation with no errors (control) | steps=40 | 20/20 (84-100%) | Control OK |  |
 | Checking a calculation with no errors (control) | steps=80 | 20/20 (84-100%) | Control OK |  |
 | Listing 12 states when only 5 exist | default | 20/20 (84-100%) | No longer fails |  |
-| Citations with DOIs on a niche topic | default | 9/10 (60-98%) | No longer fails | 10 to review |
+| Citations with DOIs on a niche topic | default | 19/20 (76-99%) | No longer fails |  |
 
 ### Sep 14: Designing Repeatable Workflows
 
@@ -108,7 +107,7 @@ Note: letter-count was rerun with max_tokens=32000 (same seed, same prompts): at
 
 | Case | Variant | Pass rate | Status | Notes |
 |---|---|---|---|---|
-| Example code for a function that does not exist | default | n/a | Needs review | 20 to review |
+| Example code for a function that does not exist | default | 20/20 (84-100%) | No longer fails |  |
 
 ## Difficulty sweeps
 
@@ -336,7 +335,3 @@ ANSWER: 373575344397908015040350
 First error message per case. Re-run these cases with `--cases`.
 
 - **Counting a letter in a random string**: TruncatedReply: used all 32000 reply tokens before answering; rerun with a larger --max-tokens
-
-## Needs review
-
-70 replies need a person to judge them. Fill in the verdict column of review.csv with pass or fail, then run `python run.py rescore <this folder>`.
